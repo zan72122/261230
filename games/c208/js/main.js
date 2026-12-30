@@ -1,5 +1,5 @@
 /**
- * にんじゃ エアホッケー — メイン統合コントローラ (js/main.js)
+ * にんじゃ エアホッケー — メイン統合コントローラ v3 (js/main.js)
  *
  * - タップ＆ドラッグの2操作のみを3D空間床面へレイキャストし、独立機構モジュール (NinjaMechanism) へ入力変数を渡す。
  * - 画面内に文字・数字・UIボタンを一切表示せず、3Dメッシュの姿・旗・灯籠の光・動き・音のみで全情報を表現。
@@ -187,7 +187,6 @@
             const isCycle = state.accumulationFlags.justCompletedCycle;
             window.NinjaAudio.onGoalScored(ev.bannerType, isCycle);
             if (ev.bannerType === 'PARRY') {
-              // 変わり身丸太の煙玉エフェクト＋黄金祝祭吹雪
               world.spawnBurst(state.opponent.x, 0.8, state.opponent.z, 18, 0xd8dce8, 0.9, 'SMOKE');
               world.spawnBurst(0, 1.6, -7.6, 28, 0xffe048, 1.5, 'CONFETTI');
             } else if (ev.bannerType === 'CHARGE') {
@@ -200,14 +199,13 @@
           }
 
           case 'BANNER_CYCLE_COMPLETE':
-            // 旗掛け6本満杯時の盛大な和紙吹雪祝福
             world.spawnBurst(-2.5, 2.5, -8.5, 22, 0xffdf46, 1.6, 'CONFETTI');
             world.spawnBurst(2.5, 2.5, -8.5, 22, 0xff5238, 1.6, 'CONFETTI');
             break;
 
           case 'SELF_GOAL_WHIFF':
             window.NinjaAudio.onSelfWhiff();
-            world.spawnBurst(0, 0.65, 6.45, 18, 0xdbe0ec, 0.85, 'SMOKE');
+            world.spawnBurst(0, 0.65, 5.95, 18, 0xdbe0ec, 0.85, 'SMOKE');
             world.triggerCameraImpulse(0.45, 0.08);
             break;
 
@@ -256,7 +254,7 @@
    - → 要素B（3層チャクラ玉 `state.orb` ＆ 道場の光 `state.accumulationLight`）の条件発火：
      要素Aとの接触判定窓で `chargeStage` または `JUST_PARRY` を参照し、`orb.tier`（`ORB_NORMAL` /
      `ORB_CHARGED` / `ORB_COUNTER`）・`visualTier (1..3)`・押し込み衝撃量 `knockbackImpulse` が発火更新され、
-     同時に `rallyHeat` の上昇により道場外周8基の石灯籠と床3重円環紋様が順次点灯状態へ遷移する。
+     同時に `rallyHeat` の上昇により道場外周8基の灯籠と床3重円環紋様が順次蓄積増幅状態へ遷移する。
    - → 要素C（相手忍者 `state.opponent`・旗掛け `state.accumulationFlags`・進行段階 `state.stageLevel`）：
      要素Bのティア・入射角・壁反射有無・`knockbackImpulse` を参照し、
      ・第3段階の正面予測可能チャージ球なら相手忍者が `PARRY_RETURN` へ遷移して倍速反撃、
@@ -266,7 +264,7 @@
 
 2. 2種類の蓄積（数字・文字を一切使わない純粋な3D視覚蓄積）：
    - 蓄積①：決めたゴールの旗（奥の高台6枠に1本ずつ立ち上がる3種の3Dのぼり旗＋6本満杯ごとに鳥居門梁へ灯る八稜鏡手裏剣メダリオン5基）
-   - 蓄積②：チャージとラリーの光そのもの（ストライカー3段階発光＋チャクラ玉経絡共鳴、玉3段階の巨大化と手裏剣光輪・彗星尾、床3重紋様、周囲8基の石灯籠の炎と光源点灯）
+   - 蓄積②：チャージとラリーの光そのもの（ストライカー3段階発光＋チャクラ玉経絡共鳴、玉3段階の巨大化と手裏剣光輪・彗星尾、床3重紋様、周囲8基の灯籠の炎と光源倍増）
 
 ====================================================================================================
 【インタラクティブ実装の完了条件4：3つの具体的入力値と排他的到達状態の検証対応表】
@@ -286,7 +284,7 @@
    - 発火条件式: `dist <= CONTACT_RADIUS (1.48) && chargeStage >= 2 (chargeEnergy >= 0.58) && knockbackImpulse >= 2.2 -> orb.z <= -7.8`
    - 到達状態ID: `OUTCOME_CHARGED_PUSH_GOAL`（目標成立状態①：チャージ押し込みゴール）
    - 発生する構造変化:
-     ・表示要素の構成: 相手忍者が後方転倒姿勢＋頭上回転星リング(`dizzyStarsGroup`)出現、奥の旗掛けに大型朱色大渦旗(`BANNER_CHARGE`)が1本新規掲揚、石灯籠+1点灯
+     ・表示要素の構成: 相手忍者が後方転倒姿勢＋頭上回転星リング(`dizzyStarsGroup`)出現、奥の旗掛けに大型朱色大渦旗(`BANNER_CHARGE`)が1本新規掲揚、灯籠+1昇格点灯
      ・物理/論理ステータス: `opponent.state = "PUSHED_KO"`, `rackFlags` に `CHARGE` 追加, `stageLevel` 昇格更新
      ・次に実行可能な操作: `NEXT_RALLY_STRIKE`（余熱チャージTier2球を引き継ぐ次ラウンド強打サーブ操作）
 
@@ -295,20 +293,20 @@
    - 発火条件式: `holdDuration <= 0.22 && dragDistance <= 0.52 && dist <= JUST_PARRY_RADIUS (1.38) -> orb.tier = "ORB_COUNTER" -> orb.z <= -7.8`
    - 到達状態ID: `OUTCOME_PARRY_COUNTER_GOAL`（目標成立状態②：ジャストパリイ閃光カウンターゴール）
    - 発生する構造変化:
-     ・表示要素の構成: 相手忍者本体が非表示化され煙玉とともに敵陣変わり身丸太＋若葉(`opponentLog`)へ置換、黄金手裏剣飾り房付きのぼり旗(`BANNER_PARRY`)が新規掲揚、石灯籠+2点灯
+     ・表示要素の構成: 相手忍者本体が非表示化され煙玉とともに敵陣変わり身丸太＋若葉(`opponentLog`)へ置換、黄金手裏剣飾り房付きのぼり旗(`BANNER_PARRY`)が新規掲揚、灯籠+2昇格点灯
      ・物理/論理ステータス: `opponent.state = "SUBSTITUTED_LOG"`, `rackFlags` に `PARRY` 追加, `parryChainCount` 加算
      ・次に実行可能な操作: `FLASH_CHAIN_SERVE`（開幕からTier3光輪オーラをまとった高速チェインサーブ操作）
 
 ====================================================================================================
-【3D品質仕様5 完了条件：全36マテリアルと使用マップ対応表（1対1完全同期）】
-01. mat_01_hinokiFloor         : hinokiFloor (1024×1024)        -> map, bumpMap, roughnessMap (IBL envMap)
-02. mat_02_karesansuiGravel    : karesansuiGravel (1024×1024)   -> map, bumpMap, roughnessMap
+【3D品質仕様5 完了条件：全39マテリアルと使用プロシージャルマップ対応表（1対1完全同期）】
+01. mat_01_hinokiFloor         : hinokiFloor (1024×1024)        -> map, bumpMap, roughnessMap, metalnessMap (IBL envMap)
+02. mat_02_karesansuiGravel    : karesansuiGravel (1024×1024)   -> map, bumpMap, roughnessMap (vertexColors)
 03. mat_03_darkTimber          : darkTimber (512×512)           -> map, bumpMap, roughnessMap
 04. mat_04_stoneMasonry        : stoneMasonry (512×512)         -> map, bumpMap, roughnessMap
 05. mat_05_waterMoat           : waterRipple (512×512)          -> map, bumpMap, roughnessMap (IBL envMap)
-06. mat_06_clothOpponentIndigo : clothIndigo (512×512)          -> map, bumpMap, roughnessMap
-07. mat_07_clothPlayerTeal     : clothPlayerTeal (512×512)      -> map, bumpMap, roughnessMap
-08. mat_08_clothCrimsonAccent  : clothCrimson (512×512)         -> map, bumpMap, roughnessMap
+06. mat_06_clothOpponentIndigo : clothIndigo (512×512)          -> map, bumpMap, roughnessMap (Fresnel刺し子シズル)
+07. mat_07_clothPlayerTeal     : clothPlayerTeal (512×512)      -> map, bumpMap, roughnessMap (Fresnel刺し子シズル)
+08. mat_08_clothCrimsonAccent  : clothCrimson (512×512)         -> map, bumpMap, roughnessMap (Fresnel刺し子シズル)
 09. mat_09_clothNinjaSkin      : clothSkin (512×512)            -> map, bumpMap, roughnessMap
 10. mat_10_bannerNormal        : bannerNormal (512×512)         -> map, bumpMap, roughnessMap
 11. mat_11_bannerCharge        : bannerCharge (512×512)         -> map, bumpMap, roughnessMap, emissiveMap
@@ -318,24 +316,27 @@
 15. mat_15_metalGold           : metalGold (512×512)            -> map, bumpMap, roughnessMap, metalnessMap, emissiveMap
 16. mat_16_washiUnlit          : washiPaper (512×512)           -> map, bumpMap, roughnessMap, emissiveMap
 17. mat_17_washiLit            : washiPaper (512×512)           -> map, bumpMap, roughnessMap, emissiveMap
-18. mat_18_bambooStalk         : bamboo (512×512)               -> map, bumpMap, roughnessMap
-19. mat_19_bambooFoliage       : bambooLeafCluster (1024×1024)  -> map, bumpMap, roughnessMap (alphaTest)
+18. mat_18_bambooStalk         : bamboo (512×512)               -> map, bumpMap, roughnessMap (vertexColors)
+19. mat_19_bambooFoliage       : bambooLeafCluster (1024×1024)  -> map, bumpMap, roughnessMap (alphaTest, vertexColors)
 20. mat_20_energyOrbCore       : energyOrb (512×512)            -> map, bumpMap, roughnessMap, emissiveMap
 21. mat_21_energyAuraRing      : energyOrb (512×512)            -> map, roughnessMap, emissiveMap
 22. mat_22_parryShockwave      : energyOrb (512×512)            -> map, emissiveMap
 23. mat_23_serveSummonRing     : energyOrb (512×512)            -> map, emissiveMap
 24. mat_24_skyGradientDome     : skyDomeGradient (2048×1024)    -> map
-25. mat_25_distantMountain     : stoneMasonry (512×512)         -> map, bumpMap, roughnessMap
-26. mat_26_contactAO           : contactAO (512×512)            -> map (RGBA放射接触影)
+25. mat_25_distantMountain     : stoneMasonry (512×512)         -> map, bumpMap, roughnessMap (vertexColors)
+26. mat_26_contactAO           : contactAO (512×512)            -> map (RGBA乗算放射接触影)
 27. mat_27_eyeWhite            : washiPaper (512×512)           -> map, roughnessMap
 28. mat_28_eyePupil            : metalDarkIron (512×512)        -> map, roughnessMap
 29. mat_29_particleSpark       : energyOrb (512×512)            -> map, emissiveMap
-30. mat_30_forestMossSoil      : forestMossSoil (1024×1024)     -> map, bumpMap, roughnessMap
-31. mat_31_urushiVermilion     : urushiVermilion (512×512)      -> map, bumpMap, roughnessMap (IBL envMap)
+30. mat_30_forestMossSoil      : forestMossSoil (1024×1024)     -> map, bumpMap, roughnessMap (vertexColors)
+31. mat_31_urushiVermilion     : urushiVermilion (512×512)      -> map, bumpMap, roughnessMap (IBL + クリアコートFresnel)
 32. mat_32_energyCrystalShell  : energyOrb (512×512)            -> bumpMap, roughnessMap (Fresnel onBeforeCompile)
 33. mat_33_shikkuiPlaster      : shikkuiPlaster (512×512)       -> map, bumpMap, roughnessMap
-34. mat_34_contactAORect       : contactAORect (512×512)        -> map (RGBA角丸長方形SDF接触影)
+34. mat_34_contactAORect       : contactAORect (512×512)        -> map (RGBA乗算角丸長方形SDF接触影)
 35. mat_35_takenokoHusk        : takenokoHusk (512×512)         -> map, bumpMap, roughnessMap
 36. mat_36_eveningMist         : mistRibbon (512×256)           -> map (RGBA夕靄グラデーション)
+37. mat_37_kawaraTile          : kawaraTile (512×512)           -> map, bumpMap, roughnessMap, metalnessMap
+38. mat_38_momijiFoliage       : momijiLeafCluster (512×512)    -> map, bumpMap, roughnessMap (alphaTest, vertexColors)
+39. mat_39_stoneMasonryVC      : stoneMasonry (512×512)         -> map, bumpMap, roughnessMap (vertexColors)
 ====================================================================================================
 */
