@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Hamster Jet 3D</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="game-root" aria-hidden="true">
+    <canvas id="webgl-canvas"></canvas>
+
+    <!-- 非文字ビジュアルガイド：開始前のみ左右のタップ領域を光の波紋だけで示す（文字・数字ゼロ） -->
+    <div id="touch-guide-layer" class="guide-visible">
+      <div class="jet-ripple jet-ripple-left">
+        <svg viewBox="0 0 120 120" class="ripple-svg">
+          <circle cx="60" cy="60" r="42" class="ripple-ring r1" />
+          <circle cx="60" cy="60" r="26" class="ripple-ring r2" />
+          <path d="M66 36 C50 48, 48 68, 60 86 C64 70, 74 56, 66 36 Z" class="ripple-flame" />
+        </svg>
+      </div>
+      <div class="jet-ripple jet-ripple-right">
+        <svg viewBox="0 0 120 120" class="ripple-svg">
+          <circle cx="60" cy="60" r="42" class="ripple-ring r1" />
+          <circle cx="60" cy="60" r="26" class="ripple-ring r2" />
+          <path d="M54 36 C70 48, 72 68, 60 86 C56 70, 46 56, 54 36 Z" class="ripple-flame" />
+        </svg>
+      </div>
+    </div>
+
+    <!-- 指の位置を示す非文字タッチポインタ波紋コンテナ -->
+    <div id="pointer-feedback-layer"></div>
+
+    <!-- 右上：非文字サウンド切替アイコンボタン -->
+    <button id="btn-audio-toggle" class="icon-btn top-right-btn" type="button" aria-label="sound">
+      <svg id="icon-sound-on" viewBox="0 0 48 48" class="ui-svg">
+        <path d="M10 19 H18 L28 10 V38 L18 29 H10 Z" fill="currentColor" />
+        <path d="M33 16 C37 20, 37 28, 33 32" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" />
+        <path d="M38 11 C44 18, 44 30, 38 37" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" />
+      </svg>
+      <svg id="icon-sound-off" viewBox="0 0 48 48" class="ui-svg hidden">
+        <path d="M10 19 H18 L28 10 V38 L18 29 H10 Z" fill="currentColor" opacity="0.65" />
+        <path d="M33 18 L43 28 M43 18 L33 28" fill="none" stroke="currentColor" stroke-width="3.8" stroke-linecap="round" />
+      </svg>
+    </button>
+
+    <!-- 到達状態（目標成立／回転落下破綻／燃料枯渇失速）時の非文字リプレイアイコンボタン -->
+    <button id="btn-replay" class="icon-btn replay-btn hidden" type="button" aria-label="replay">
+      <svg viewBox="0 0 64 64" class="ui-svg">
+        <path d="M48 32 A16 16 0 1 1 43 19" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" />
+        <polygon points="46,9 49,24 34,22" fill="currentColor" />
+      </svg>
+    </button>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/softParticleSplat.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/stateEngine.js"></script>
+  <script src="js/models.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
