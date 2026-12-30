@@ -68,45 +68,64 @@
 </body>
 <!--
 ================================================================================
-【素材名と使用マップ対応表（全主要マテリアル）】
+【素材名と使用マップ対応表（v3 全主要マテリアル）】
 （※詳細は js/game.js 末尾および window.MATERIAL_MAP_REGISTRY にも完全定義）
-1. terrainGrassSoilMat (村の地面・草土 1024x1024)       : map, bumpMap, roughnessMap
-2. cloudLayerMat[0..6] (体積雲7層 1024x1024)            : map, alphaMap, bumpMap
-3. cloudRimPuffMat (窓口周囲の立体雲塊 1024x1024)       : map, bumpMap, roughnessMap
-4. deskCedarWoodMat (窓口机の杉・胡桃木枠 512x512)      : map, bumpMap, roughnessMap
-5. deskRunnerClothMat (窓口机の織り布ランナー 512x512)  : map, bumpMap, roughnessMap
-6. honeyOakWoodMat (祈りの札本体・判子持ち手 512x512)   : map, bumpMap, roughnessMap
-7. antiqueBrassMat (判子金具・光の玉台座・鐘 512x512)   : map, bumpMap, roughnessMap
-8. miraclePadClothMat (きせき判子台の金朱布面 512x512)  : map, bumpMap, roughnessMap
-9. sorryPadClothMat (ごめんね判子台の群青布面 512x512)  : map, bumpMap, roughnessMap
-10. miracleOrbCrystalMat (光の玉・結晶核 512x512)       : map, bumpMap, roughnessMap, emissiveMap
-11. plaqueFaceMat[12種] (絵と記号の祈り絵札面 512x512)  : map, bumpMap, roughnessMap
-12. waxSealMiracleMat (きせき押印封蝋紋章 512x512)      : map, bumpMap, roughnessMap
-13. waxSealSorryMat (ごめんね押印封蝋紋章 512x512)      : map, bumpMap, roughnessMap
-14. villageStoneBrickMat (家並み石壁・石橋・港岸 512x512): map, bumpMap, roughnessMap
-15. villageTerracottaMat (家並みの素焼き瓦屋根 512x512) : map, bumpMap, roughnessMap
-16. villageCedarWoodMat (風車・水車・船・屋台木部 512x512): map, bumpMap, roughnessMap
-17. villageFabricMat (帆船の帆・屋台幌・傘・洗濯物 512x512): map, bumpMap, roughnessMap
-18. villageWaterMat (川・水路・入り江の水面 512x512)    : map, bumpMap, roughnessMap
-19. treeFoliageInstMat (森・果樹園の葉 Instanced 512x512): map, bumpMap, roughnessMap
-20. farmlandSoilMat (畑の畝・湿潤土壌 512x512)          : map, bumpMap, roughnessMap
+ 1. skyGradientDomeMat (大気散乱・太陽ハロー・巻雲天球 1024x512)     : map
+ 2. cloudLayerMat_0..3 (周辺縁取り専用の薄層体積棚雲4層 1024x1024)   : map, alphaMap (中央視線完全透明), bumpMap
+ 3. cloudRimPuffMat (3階層FBM積乱雲バンク 1024x1024)                 : map, bumpMap, roughnessMap + 3段色温度頂点カラー + リニア透過光(0.18)
+ 4. cloudWispSpriteMat (外縁・机下裾限定ウィスプ18枚 512x512)        : map, alphaMap
+ 5. terrainGrassSoilMat (外縁潜り込み村地形 78x68 / 1024x1024 rep5x5): map, bumpMap, roughnessMap + 林床/水際/雲影頂点カラー
+ 6. villageCobblePathMat (地表追従赤土・小石小道リボン 512x512)      : map, bumpMap, roughnessMap + 縁フェード頂点カラー
+ 7. distantMidHillsMat (第1遠景・360度連続環状丘陵 1024x1024)        : map, bumpMap + パッチワーク＆大気遠近頂点カラー (#4E805E/#2F4F48)
+ 8. distantMountainRangeMat (第2遠景・凹型裾野の重層山脈3列)         : 大気散乱頂点カラー
+ 9. valleyMistRibbonMat (第2遠景・山間鞍部底の谷霧6枚 512x512)       : map, alphaMap
+10. distantAlpineRingMat (第3・4遠景・360度アルプス遠山＆低位雲海)   : 360度閉曲面 (r=94..156) 大気遠近頂点カラー
+11. villageStoneBrickMat (乱積み自然石壁・太鼓橋・井戸・庭石垣・石窯): map, bumpMap, roughnessMap
+12. villageLimePlasterMat (棟別色温度差付きコテ塗り漆喰壁 512x512)   : map, bumpMap, roughnessMap
+13. villageTimberBeamMat (木組み柱・梁・太窓枠・水車・ボラード)      : map, bumpMap, roughnessMap
+14. villageTerracottaMat (素焼き赤瓦屋根・1本/2本並び煙突管 512x512) : map, bumpMap, roughnessMap
+15. villageOchreSlateMat (古色アンバー褐瓦屋根・井戸小屋根 512x512)  : map, bumpMap, roughnessMap
+16. villageBlueSlateMat (苔むした青灰スレート瓦屋根 512x512)         : map, bumpMap, roughnessMap
+17. villageWarmWindowMat (大窓・妻丸窓・玄関ランタンの暖色灯)        : emissive + IBL反射
+18. villageCedarWoodMat (木造帆船船体・厚板隙間桟橋・扉 1024x1024)   : map, bumpMap, roughnessMap
+19. treeBarkInstMat (広葉3原型・針葉2原型・糸杉 幹枝 512x512)        : map, bumpMap, roughnessMap + 頂点AO
+20. treeFoliageInstMat (複数樹形樹冠・低木・尾根林64本 512x512)      : map, bumpMap, roughnessMap + 色温度頂点AO + 8色相instanceColor
+21. villageOakPropMat (木造釣り舟・屋台・木柵・ベンチ・荷車・籠)     : map, bumpMap, roughnessMap
+22. villageFabricMat / FestiveClothMat / BlueClothMat (織り布3系統)  : map, bumpMap, roughnessMap
+23. villageStrawPetalMat (花弁クラスタ・黄金穂・干し草マット自然材)  : map, bumpMap (roughness 0.86, metalness 0)
+24. villageSaffronClothMat (お祭り衣装サフラン布・スカーフ・帯)      : map, bumpMap, roughnessMap (roughness 0.90, metalness 0)
+25. villagerSkinMat (村人の顔・手の温かみある素焼きビスクマット肌)   : マット肌BRDF (#F4C9A4, roughness 0.74, metalness 0)
+26. paintedDuckToyMat (アヒル玩具専用クリアコート塗装ラバー素材)     : MeshPhysicalMaterial (#F7C936, roughness 0.30, clearcoat 0.45)
+27. villageRainCloudMat (多房FBM変位 局所雨雲)                       : 8房複合雲頂点カラー
+28. villageRainbowBandMat (5色半透明発光の虹アーチ)                  : 5色半透明エミッシブ
+29. villageWaterMat (水深グラデ鏡面水面 512x512)                     : map, bumpMap, roughnessMap + clearcoat 0.90 + 水深頂点カラー
+30. farmlandSoilMat / WetSoilMat (乾湿畑の畝 512x512)                : map, bumpMap, roughnessMap
+31. deskCedarWoodMat (窓口5枚剥ぎ挽き板天板・木箱・ロック 1024x1024) : map, bumpMap, roughnessMap + clearcoat 0.20
+32. deskRunnerClothMat (四辺金縁・金糸ステッチ織り布 512x512)        : map, bumpMap, roughnessMap + リニア起毛リム散乱(0.08)
+33. rejectedTrayFeltMat (却下木箱トレイ底面濃茶フェルト 512x512)     : map, bumpMap
+34. honeyOakWoodMat (彫り込み額縁祈り札・判子ハンドル 512x512)       : map, bumpMap, roughnessMap
+35. antiqueBrassMat / villageBrassMat (鍛金古美真鍮・隅金具・口金)   : map, bumpMap, roughnessMap + metalness 0.88 IBL
+36. miraclePadClothMat / sorryPadClothMat (ドーム型判子クッション)   : map, bumpMap, roughnessMap + リニア起毛リム散乱(0.08)
+37. miracleOrbCrystalMat (二層構造の光の玉 512x512)                  : map, emissiveMap, bumpMap, roughnessMap + clearcoat 1.0 + 内部結晶核
+38. waxSealMiracleMat / waxSealSorryMat (有機縁蜜蝋封蝋 512x512)     : map, bumpMap, roughnessMap + clearcoat 0.50 + リニア縁透けSSS
+39. plaqueFaceMat_[12種] (和紙繊維＆焼き色ビネット祈り絵札 512x512)  : map, bumpMap, roughnessMap
 
 【インタラクティブ状態遷移検証（有効入力範囲 [-4.5, +4.5] 内の3具体的入力値）】
-1. 具体的入力値: { dropX: -2.6, dropZ: 0.4, dragDist: 2.6, remainingOrbs: 4 }
+1. 具体的入力値: { dropX: -2.6, dropZ: 1.9, dragDist: 2.6, remainingOrbs: 4, hasPartnerUnstamped: true }
    発火条件式  : (dragDist >= 0.42 && dropX <= -0.35 && state.remainingOrbs > 0)
    到達状態ID  : "ACTION_MIRACLE_GRANTED_CHAIN" (目標成立状態)
-   構造変化    : 光の玉メッシュが1個消費・射出されて村の該当区画に新規3D構造物（虹・花アーチ・水路等）が生成され、同時に相反する対の札が連鎖的に "CONFLICT_FORCED_SORRY" へ遷移して却下札の3D山へ積まれ、対区画がコミカル落胆状態へ変化する。
+   構造変化    : 二層水晶光の玉メッシュが1個消費・射出されて周辺4層雲を透過照明し村の該当区画に新規3D構造物（虹・花アーチ・水路・葉束ロゼット作物等）が生成され、同時に相反する対の札が連鎖的に "CONFLICT_FORCED_SORRY" へ遷移して木箱トレイ内の却下札の3D山へ積まれ、対区画がコミカル落胆状態へ変化する。
 
-2. 具体的入力値: { dropX: -2.6, dropZ: 0.4, dragDist: 2.6, remainingOrbs: 0 }
-   （※または無搬送中央値 { dropX: 0.0, dropZ: 0.9, dragDist: 0.12, remainingOrbs: 4 }）
-   発火条件式  : (dragDist >= 0.42 && dropX <= -0.35 && state.remainingOrbs === 0)
+2. 具体的入力値: { dropX: -2.6, dropZ: 1.9, dragDist: 2.6, remainingOrbs: 0, hasPartnerUnstamped: true }
+   （※または無搬送中央値 { dropX: 0.0, dropZ: 2.1, dragDist: 0.12, remainingOrbs: 4 }）
+   発火条件式  : (dragDist >= 0.42 && dropX <= -0.35 && state.remainingOrbs <= 0)
    到達状態ID  : "ACTION_MIRACLE_DEPLETED_VIOLATION" (自動補正を行わない目標不成立状態：制約違反・空振り)
-   構造変化    : 自動で「きせき」や「ごめんね」に補正押印されず、閉鎖済みのきせき判子台が木の空振り音を立てて札を机手前の不成立位置へ弾き返し（status="BOUNCED_UNFULFILLED"）、きせき判子台への再押印操作が無効化されたまま右側の「ごめんね」判子台のみ受け付ける物理状態となる。
+   構造変化    : 自動で「きせき」や「ごめんね」に補正押印されず、旋削真鍮口金付き面取りロック枠が閉じたきせき判子台が木の空振り音を立てて札を机手前の不成立位置へ弾き返し（status="BOUNCED_UNFULFILLED"）、きせき判子台への再押印操作が無効化されたまま右側の「ごめんね」判子台のみ受け付ける物理状態となる。
 
-3. 具体的入力値: { dropX: 2.6, dropZ: 0.4, dragDist: 2.6, remainingOrbs: 4 }
+3. 具体的入力値: { dropX: 2.6, dropZ: 1.9, dragDist: 2.6, remainingOrbs: 4, hasPartnerUnstamped: true }
    発火条件式  : (dragDist >= 0.42 && dropX >= 0.35)
    到達状態ID  : "ACTION_SORRY_REJECTED_SINGLE" (却下押印・蓄積状態)
-   構造変化    : 光の玉は消費されず、札表面に群青色の「ごめんね」立体封蝋メッシュが結合され、窓口右奥の却下札の3D山（rejectedStack）へ物理的に積層され、該当区画のみコミカル落胆構造へ遷移し、対のもう1枚の札は未押印のまま机上に残って次に操作可能な状態が維持される。
+   構造変化    : 光の玉は消費されず、札表面に群青色の有機縁「ごめんね」立体封蝋メッシュが結合され、窓口右奥の木箱トレイ内の却下札の3D山（rejectedStack）へ物理的に積層され、該当区画のみコミカル落胆構造へ遷移し、対のもう1枚の札は未押印のまま机上に残って次に操作可能な状態が維持される。
 ================================================================================
 -->
 </html>
