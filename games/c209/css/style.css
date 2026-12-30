@@ -1,0 +1,186 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #143258;
+  touch-action: none;
+}
+
+#game-root {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  touch-action: none;
+}
+
+#webgl-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: pointer;
+}
+
+#touch-guide-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease;
+  opacity: 0;
+}
+
+#touch-guide-layer.guide-visible {
+  opacity: 1;
+}
+
+.jet-ripple {
+  position: absolute;
+  bottom: 14%;
+  width: min(22vw, 132px);
+  height: min(22vw, 132px);
+  transform: translate(-50%, 0);
+}
+
+.jet-ripple-left {
+  left: 24%;
+}
+
+.jet-ripple-right {
+  left: 76%;
+}
+
+.ripple-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ripple-ring {
+  fill: rgba(255, 240, 195, 0.10);
+  stroke: rgba(255, 232, 165, 0.72);
+  stroke-width: 2.8;
+  transform-origin: 60px 60px;
+}
+
+.ripple-ring.r1 {
+  animation: pulseOuter 1.9s ease-in-out infinite;
+}
+
+.ripple-ring.r2 {
+  stroke: rgba(255, 178, 72, 0.85);
+  animation: pulseInner 1.9s ease-in-out infinite;
+}
+
+.ripple-flame {
+  fill: rgba(255, 164, 52, 0.86);
+  filter: drop-shadow(0 2px 8px rgba(255, 120, 24, 0.55));
+  transform-origin: 60px 60px;
+  animation: flameBob 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes pulseOuter {
+  0%, 100% { transform: scale(0.88); opacity: 0.45; }
+  50% { transform: scale(1.12); opacity: 0.92; }
+}
+
+@keyframes pulseInner {
+  0%, 100% { transform: scale(1.04); opacity: 0.85; }
+  50% { transform: scale(0.84); opacity: 0.45; }
+}
+
+@keyframes flameBob {
+  0% { transform: translateY(3px) scale(0.94); }
+  100% { transform: translateY(-4px) scale(1.06); }
+}
+
+#pointer-feedback-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.touch-dot {
+  position: absolute;
+  width: 68px;
+  height: 68px;
+  margin-left: -34px;
+  margin-top: -34px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 224, 140, 0.85);
+  background: radial-gradient(circle, rgba(255, 190, 76, 0.42) 0%, rgba(255, 132, 36, 0.0) 72%);
+  box-shadow: 0 0 18px rgba(255, 166, 48, 0.55);
+  pointer-events: none;
+  transition: transform 0.08s ease-out;
+}
+
+.icon-btn {
+  position: absolute;
+  border: none;
+  outline: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: 50%;
+  color: #fff7e2;
+  background: rgba(26, 44, 78, 0.62);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 6px 20px rgba(10, 18, 36, 0.38), inset 0 2px 3px rgba(255, 255, 255, 0.28);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, opacity 0.25s ease;
+  z-index: 20;
+  touch-action: manipulation;
+}
+
+.icon-btn:active {
+  transform: scale(0.90);
+}
+
+.top-right-btn {
+  top: max(16px, env(safe-area-inset-top, 16px));
+  right: max(16px, env(safe-area-inset-right, 16px));
+  width: 52px;
+  height: 52px;
+}
+
+.replay-btn {
+  bottom: max(28px, env(safe-area-inset-bottom, 28px));
+  left: 50%;
+  transform: translateX(-50%) scale(1);
+  width: 84px;
+  height: 84px;
+  background: linear-gradient(145deg, #f39c2b, #d3541e);
+  color: #fffdf5;
+  box-shadow: 0 10px 28px rgba(18, 22, 42, 0.48), 0 0 0 5px rgba(255, 238, 186, 0.42), inset 0 3px 6px rgba(255, 255, 255, 0.45);
+  animation: replayPop 1.5s ease-in-out infinite;
+}
+
+.replay-btn:active {
+  transform: translateX(-50%) scale(0.91);
+}
+
+@keyframes replayPop {
+  0%, 100% { transform: translateX(-50%) scale(1.0); }
+  50% { transform: translateX(-50%) scale(1.08); }
+}
+
+.ui-svg {
+  width: 62%;
+  height: 62%;
+}
+
+.hidden {
+  display: none !important;
+}
