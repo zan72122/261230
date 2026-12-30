@@ -119,14 +119,14 @@
       // 要素A：プレイヤーパドル状態
       paddle: {
         x: 0,
-        z: 6.2,
+        z: 5.55,
         vx: 0,
         vz: 0,
         pointerDown: false,
         holdDuration: 0,
         dragDistance: 0,
         downStartX: 0,
-        downStartZ: 6.2,
+        downStartZ: 5.55,
         chargeEnergy: 0,     // 0.0 .. 1.0
         chargeStage: 0,      // 0: なし, 1: 小発光, 2: 光の輪, 3: 満タン黄金オーラ
         parryWaveTimer: 0,
