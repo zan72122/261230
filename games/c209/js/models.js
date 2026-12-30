@@ -1,33 +1,39 @@
 /**
  * js/models.js
- * 真の3Dジオメトリ＆素材別PBR/シェーダー拡張モジュール
- * - 素材ごとの光の返り方（鋼・真鍮の鋭いIBL環境反射、クリアコートガラスと発光液体メニスカス、
- *   池水面の深さ透過とフレネル鏡面反射、毛並みの起毛フレネル逆光リム、葉と花弁の薄膜透過光、
- *   立体積雲の銀縁散乱と雲底青灰陰影、樹皮・土・布・自然岩のマット誘電体凹凸）を明確に分離。
- * - 直径340m円形スカート地形（共通 getTerrainHeight / getTerrainNormal）に赤土エプロン・蛇行小道・
- *   最大 -0.58m 掘り下げた豆型池盆地・雲影ムラをワールド頂点カラーで焼き込み。
- * - 木枠・面取り縁石16個・真鍮係留ボラード4基・中央8芒星幾何学コンパス象嵌・2段階段を備えた立体発進デッキ。
- * - 浮遊円錐を完全撤去し、すべて地形に根を下ろした3パーツ立体野花群（110株・3色群落）、
- *   5枚束曲面草タフト（320束＝1,600ブレード）、水辺のガマ（18株）、木箱入りひまわり種燃料プロップと吹き流しを配置。
- * - 3樹種（枝分かれ5房広葉樹18本・4段スカラップ針葉樹20本・3房低木26株）×3奥行き帯の自然な森と、
- *   3形状自然岩クラスター（72個）、根張り付き年輪切り株（4基）、軒屋根・縦梁・暗い凹み扉/小窓付き風車小屋。
- * - 地平線基準の非線形空シェーダー（巻雲・太陽グロー・天の川星雲）、360度3重遠景山岳リング、
- *   開始画角の遠景入道雲バンク18個＋彫塑的積雲塊3種、節理岩盤＆曲木アーチ＆燕尾旗＆2段星見台座の頂上浮島。
+ * 真の3Dジオメトリ＆素材別PBR/シェーダー拡張モジュール (v3 全面ルックデブ刷新版)
+ *
+ * 主な刷新点（5側面すべてを網羅）：
+ * 1. 【表面・素材分離】
+ *    - 地面 `mat_ground_grass`：26x26等方性カールフロー草地テクスチャ＋29度回転の非周期2スケールワールドマクロ変調（周期19m/47m）＋池岸ウェットゾーン（y=0.04..0.22mで濡れ暗色＆粗さ0.28化）。
+ *    - 樹冠 `mat_tree_canopy` / `mat_tree_leaf_card`：単葉流用と影面黄緑発光を全廃。460枚重なり小葉テクスチャ＋外縁68枚切り抜きスプリグカード（alphaTest:0.42 & customDepthMaterial木漏れ日影）、実効粗さ0.93完全マット、内部自己遮蔽 `aCanopyOcc`（最暗部×0.28）、外縁かすめ角限定の逆光薄膜散乱。
+ *    - 積雲 `mat_cloud_puff`：`fog: false`＋高度140m以遠の大気ブレンド最大22%限定。複合雲内の正規化高さ `aCloudHeight` と外縁度 `aCloudEdge` に連動し、雲頂暖白 `#fffaf0` 〜 中腹渦陰影 `#7d93b8` 〜 雲底深青紫灰 `#465a7d`（リニア乗算 0.11, 0.17, 0.30）とソフトなミー散乱縁を実現。
+ *    - 誤流用解消：ハムスター鼻専用皮膚 `mat_hamster_nose`（`#d87479` 微細毛穴・粗さ0.34）、風車帆布専用生成り麻布 `mat_sail_canvas`（`#efe3c8`＋木製格子桟5本）、小鳥翼専用羽毛 `mat_bird_feather`、発進台玄武岩インレイ `mat_basalt_inlay`（`#1e222a`）＆象牙石灰岩 `mat_ivory_limestone`（`#dfd6c2`）。
+ * 2. 【造形・空間設計】
+ *    - 雲：単一楕円球と等間隔横一列を全廃。粒径比 1:4.4 の9〜13パフ複合積雲5種（層積雲・中積雲・雄大積雲タワー・かなとこ積乱雲・ちぎれ飛雲）を構築し、山岳背後の巨大積乱雲マッシフ5基（雲頂y=50〜68m）・非対称中層雲バンク9基（大小比5倍超）・ちぎれ飛雲18個・18クラスター非対称突破雲海リング・上昇空間の小型浮遊岩礁7基を配置。
+ *    - 発進台：暗いモルタル床盤（y=0.346m）上に42個の面取り不定形3D敷石ブロック（微細段差 y=0.355..0.367m・傾き±0.014rad・4岩種色差）を立体構築。中央は彫り込み濃紺黒玄武岩盤（y=0.358m）＋厚み22mmダイヤ断面稜線の真鍮＆象牙石灰岩8芒星コンパス象嵌で16度浅仰角から鮮明に視認可能。
+ *    - 樹木：広葉樹を3種の異なる樹形アーキタイプ（大樹型A 18房＋38葉房カード、段状抜け型B 15房＋34葉房カード、双幹傾き型C 14房＋30葉房カード）に分割。針葉樹は軸ずれ6段の深い切れ込み枝房化、低木は8房＋16葉房カード化。
+ *    - 空間重なり：カメラ手前左右下隅（z=4.8..8.2m）に苔境界石・低木杭と麻ロープ柵・シダ＆ススキ穂・野花の前景フレーミングを追加。遠景3重山脈は4オクターブリッジドFBMによる鋭い浸食主稜線・U字谷・支尾根リブへ刷新。
  */
 (function (global) {
   'use strict';
 
   const HamsterJet = (global.HamsterJet = global.HamsterJet || {});
 
-  // 決定論的ハッシュ＆3D簡易ノイズ（頂点変位・配置用）
+  // ---------------------------------------------------------------------------
+  // 等方性32bit整数ハッシュ＆3Dノイズ（Math.sin 格子干渉ゼロ）
+  // ---------------------------------------------------------------------------
   function hash1(n) {
-    const x = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
-    return x - Math.floor(x);
+    let h = Math.imul((n * 4099) | 0, 0x27d4eb2d) ^ 0x165667b1;
+    h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+    h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+    return ((h ^ (h >>> 16)) >>> 0) * 2.3283064365386963e-10;
   }
 
   function hash3(x, y, z) {
-    const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453123;
-    return n - Math.floor(n);
+    let h = Math.imul(x | 0, 0x165667b1) ^ Math.imul(y | 0, 0x27d4eb2d) ^ Math.imul(z | 0, 0x9e3779b9);
+    h = Math.imul(h ^ (h >>> 15), 0x85ebca6b);
+    h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+    return ((h ^ (h >>> 16)) >>> 0) * 2.3283064365386963e-10;
   }
 
   function noise3D(x, y, z) {
@@ -56,12 +62,39 @@
   }
 
   function fbm3D(x, y, z, octaves) {
-    let sum = 0.0, amp = 0.5, freq = 1.0, norm = 0.0;
+    let sum = 0.0, amp = 0.5, norm = 0.0;
+    let px = x, py = y, pz = z;
+    const c = 0.80, s = 0.60;
     for (let i = 0; i < octaves; i++) {
-      sum += amp * noise3D(x * freq, y * freq, z * freq);
+      sum += amp * noise3D(px, py, pz);
       norm += amp;
       amp *= 0.5;
-      freq *= 2.03;
+      const nx = (px * c - pz * s) * 2.03 + 13.7;
+      const nz = (px * s + pz * c) * 2.03 + 7.9;
+      px = nx;
+      py = py * 2.03 + 5.3;
+      pz = nz;
+    }
+    return sum / norm;
+  }
+
+  // リッジドマルチフラクタル3Dノイズ（鋭い山岳浸食稜線用）
+  function ridgedFbm3D(x, y, z, octaves) {
+    let sum = 0.0, amp = 0.5, weight = 1.0, norm = 0.0;
+    let px = x, py = y, pz = z;
+    const c = 0.7986, s = 0.6018;
+    for (let i = 0; i < octaves; i++) {
+      let signal = 1.0 - Math.abs(2.0 * noise3D(px, py, pz) - 1.0);
+      signal = signal * signal * weight;
+      weight = clamp(signal * 1.85, 0.15, 1.0);
+      sum += signal * amp;
+      norm += amp;
+      amp *= 0.5;
+      const nx = (px * c - pz * s) * 2.11 + 19.1;
+      const nz = (px * s + pz * c) * 2.11 + 11.3;
+      px = nx;
+      py = py * 2.11 + 7.1;
+      pz = nz;
     }
     return sum / norm;
   }
@@ -79,20 +112,32 @@
     return a + (b - a) * t;
   }
 
-  // 非インデックス BufferGeometry 同士の安全な合体ヘルパー（position, normal, uv を保持）
+  // 非インデックス BufferGeometry 同士の安全な合体ヘルパー（position, normal, uv ＋ カスタム1D属性を保持）
   function mergeGeometries(geoms) {
     const nonIndexed = [];
     let totalVerts = 0;
+    const extraAttrSet = new Set();
+
     for (let i = 0; i < geoms.length; i++) {
       const g = geoms[i].index ? geoms[i].toNonIndexed() : geoms[i];
       if (!g.attributes.normal) g.computeVertexNormals();
       nonIndexed.push(g);
       totalVerts += g.attributes.position.count;
+      Object.keys(g.attributes).forEach(function (k) {
+        if (k !== 'position' && k !== 'normal' && k !== 'uv' && g.attributes[k].itemSize === 1) {
+          extraAttrSet.add(k);
+        }
+      });
     }
 
     const posArr = new Float32Array(totalVerts * 3);
     const normArr = new Float32Array(totalVerts * 3);
     const uvArr = new Float32Array(totalVerts * 2);
+    const extraNames = Array.from(extraAttrSet);
+    const extraArrays = {};
+    for (let e = 0; e < extraNames.length; e++) {
+      extraArrays[extraNames[e]] = new Float32Array(totalVerts);
+    }
 
     let vOffset = 0;
     for (let i = 0; i < nonIndexed.length; i++) {
@@ -121,6 +166,18 @@
           uvArr[i2 + 1] = 0.5;
         }
       }
+
+      for (let e = 0; e < extraNames.length; e++) {
+        const name = extraNames[e];
+        const attr = g.attributes[name];
+        const dst = extraArrays[name];
+        if (attr) {
+          for (let k = 0; k < count; k++) {
+            dst[vOffset + k] = attr.getX(k);
+          }
+        }
+      }
+
       vOffset += count;
     }
 
@@ -128,13 +185,15 @@
     merged.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
     merged.setAttribute('normal', new THREE.BufferAttribute(normArr, 3));
     merged.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
+    for (let e = 0; e < extraNames.length; e++) {
+      const name = extraNames[e];
+      merged.setAttribute(name, new THREE.BufferAttribute(extraArrays[name], 1));
+    }
     return merged;
   }
 
   /**
-   * Three.js r128 の非インデックス IcosahedronGeometry に対し、
-   * 同一座標頂点をグループ化して同一変位を適用し、面積重み付き法線を溶接平均することで
-   * 継ぎ目ゼロ・フラットポリゴン感ゼロの滑らかな有機塊ジオメトリを生成する。
+   * 同一座標頂点を溶接して有機変位＋面積重み法線平均を行うスカルプトヘルパー
    */
   function createWeldedSculptedIcosahedron(radius, detail, sculptFn, creaseBlend) {
     const geom = new THREE.IcosahedronGeometry(radius, detail);
@@ -156,7 +215,6 @@
       pos.setXYZ(i, bucket.x, bucket.y, bucket.z);
     }
 
-    // 三角形ごとの面法線を計算し、共有頂点バケットへ溶接加算
     const faceNormals = new Float32Array(vCount * 3);
     const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3();
     const e1 = new THREE.Vector3(), e2 = new THREE.Vector3(), fn = new THREE.Vector3();
@@ -212,7 +270,7 @@
   }
 
   // ===========================================================================
-  // 共通地形高・池輪郭・小道距離・地形法線関数（全オブジェクトの厳密接地に使用）
+  // 共通地形高・池輪郭・小道距離・地形法線関数
   // ===========================================================================
   const POND_CENTER_X = -12.5;
   const POND_CENTER_Z = -7.5;
@@ -270,7 +328,6 @@
   function getTerrainHeight(x, z) {
     const dist = Math.hypot(x, z);
 
-    // 1. 中央草原の緩やかな起伏（発進台 r<5.2 と風車足元は平坦に保つ）
     const padFlat = smoothstep(4.6, 9.5, dist);
     const wmDist = Math.hypot(x - 14.5, z - (-11.5));
     const wmFlat = smoothstep(2.6, 6.2, wmDist);
@@ -278,7 +335,6 @@
       0.11 * Math.sin(x * 0.16 + 0.5) * Math.cos(z * 0.15 - 0.3)
     );
 
-    // 2. 中景〜遠景の3D丘陵 (r = 17.5 .. 135m)
     const hillMask = smoothstep(17.5, 48.0, dist);
     const hills = hillMask * (
       3.5 +
@@ -287,21 +343,16 @@
       1.05 * Math.sin(x * 0.105 - z * 0.088)
     );
 
-    // 3. 外周円形スカート (r > 126m)：第1山岳リングの裾へ滑らかにせり上げる
     const skirt = smoothstep(126.0, 168.0, dist) * 8.4;
-
     let h = microMeadow + hills + skirt;
 
-    // 4. 豆型池の本物の掘り下げ盆地（中心 -0.58m、水面 y = 0.04m が uPond ≈ 1.0 で汀に接する）
     const uPond = getPondNormalizedDist(x, z);
     if (uPond < 1.24) {
       let basinY;
       if (uPond <= 1.0) {
-        // 水底：中心 -0.58m から浅瀬の砂礫棚を経て岸辺 y = 0.04m へ上がる
         const shelf = Math.pow(Math.max(0.0, uPond), 1.65);
         basinY = lerp(-0.58, 0.04, shelf);
       } else {
-        // 岸辺のわずかな土手 (+0.07m) から周囲地形へ滑らかに接続
         const bankT = (uPond - 1.0) / 0.24;
         basinY = 0.04 + Math.sin(bankT * Math.PI) * 0.035 * (1.0 - bankT);
       }
@@ -324,107 +375,312 @@
   }
 
   // ===========================================================================
-  // 素材別PBRマテリアル＆シェーダー拡張構築
+  // 素材別PBRマテリアル＆シェーダー拡張構築（v3 全35マテリアル）
   // ===========================================================================
   function createMaterials(tex) {
     const mats = {};
 
-    // シェーダー間で共有・同期するビュー空間の太陽ベクトル・上方向ベクトル
+    const defaultSunDir = new THREE.Vector3(25.0, 15.8, 9.2).normalize();
     const sharedLightingUniforms = {
-      uSunDirView: { value: new THREE.Vector3(0.55, 0.72, 0.42).normalize() },
-      uUpDirView: { value: new THREE.Vector3(0.0, 1.0, 0.0) }
+      uSunDirView: { value: defaultSunDir.clone() },
+      uUpDirView: { value: new THREE.Vector3(0.0, 1.0, 0.0) },
+      uCameraPosWorld: { value: new THREE.Vector3(1.8, 3.2, 9.8) },
+      uCloudAtmosphereColor: { value: new THREE.Color(0x6daee2) },
+      uStarBlend: { value: 0.0 }
     };
     mats._sharedLightingUniforms = sharedLightingUniforms;
 
-    // 01. 地面草原（ワールド頂点カラー併用・完全マット誘電体）
+    // 01. 地面草原（26x26等方性カール草地 ＋ 29°回転の非周期19m/47mワールドマクロ変調 ＋ 池岸ウェットゾーン粗さ0.28分離）
     mats.mat_ground_grass = new THREE.MeshStandardMaterial({
       name: 'mat_ground_grass',
       map: tex.grassSoil.map,
       bumpMap: tex.grassSoil.bumpMap,
-      bumpScale: 0.18,
+      bumpScale: 0.16,
       roughnessMap: tex.grassSoil.roughnessMap,
-      roughness: 0.91,
+      roughness: 0.92,
       metalness: 0.0,
-      envMapIntensity: 0.28,
+      envMapIntensity: 0.20,
       vertexColors: true
     });
+    mats.mat_ground_grass.customProgramCacheKey = function () { return 'hj_ground_macro_wet_v3'; };
+    mats.mat_ground_grass.onBeforeCompile = function (shader) {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vHjWorldPos;')
+        .replace(
+          '#include <project_vertex>',
+          [
+            '#include <project_vertex>',
+            'vec4 hjWp = modelMatrix * vec4( transformed, 1.0 );',
+            'vHjWorldPos = hjWp.xyz;'
+          ].join('\n')
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          [
+            '#include <common>',
+            'varying vec3 vHjWorldPos;',
+            'float hjHash2(vec2 p) {',
+            '  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));',
+            '  p3 += dot(p3, p3.yzx + 33.33);',
+            '  return fract((p3.x + p3.y) * p3.z);',
+            '}',
+            'float hjNoise2(vec2 p) {',
+            '  vec2 i = floor(p);',
+            '  vec2 f = fract(p);',
+            '  vec2 u = f * f * (3.0 - 2.0 * f);',
+            '  return mix(mix(hjHash2(i), hjHash2(i + vec2(1.0, 0.0)), u.x),',
+            '             mix(hjHash2(i + vec2(0.0, 1.0)), hjHash2(i + vec2(1.0, 1.0)), u.x), u.y);',
+            '}'
+          ].join('\n')
+        )
+        .replace(
+          '#include <color_fragment>',
+          [
+            '#include <color_fragment>',
+            '// ワールド座標を29度回転させた非周期マクロノイズ（周期19mおよび47m）でタイル反復と斜め筋を完全解消',
+            'vec2 hjRotXZ = vec2(vHjWorldPos.x * 0.87462 - vHjWorldPos.z * 0.48481, vHjWorldPos.x * 0.48481 + vHjWorldPos.z * 0.87462);',
+            'float hjMacro19 = hjNoise2(hjRotXZ / 19.0) * 0.65 + hjNoise2(hjRotXZ / 8.7 + vec2(5.2, 3.1)) * 0.35;',
+            'float hjMacro47 = hjNoise2(hjRotXZ / 47.0 + vec2(11.4, 7.8));',
+            'float hjValMod = mix(0.76, 1.16, clamp(hjMacro19 * 0.58 + hjMacro47 * 0.42, 0.0, 1.0));',
+            'vec3 hjLushTint = vec3(0.86, 1.04, 0.84);',
+            'vec3 hjWarmStrawTint = vec3(1.12, 1.04, 0.82);',
+            'vec3 hjMacroHue = mix(hjLushTint, hjWarmStrawTint, smoothstep(0.32, 0.78, hjMacro47));',
+            'diffuseColor.rgb *= hjValMod * hjMacroHue;',
+            '// 池水面 y=0.04m 〜 y=0.22m の岸辺ウェットゾーン（濡れ色暗化 ×0.52）',
+            'float hjPondDist = length(vHjWorldPos.xz - vec2(-12.5, -7.5));',
+            'float hjWetZone = smoothstep(0.23, 0.035, vHjWorldPos.y) * smoothstep(9.2, 7.2, hjPondDist);',
+            'diffuseColor.rgb *= mix(1.0, 0.52, hjWetZone);'
+          ].join('\n')
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          [
+            '#include <roughnessmap_fragment>',
+            'float hjPondDistR = length(vHjWorldPos.xz - vec2(-12.5, -7.5));',
+            'float hjWetRoughMask = smoothstep(0.23, 0.035, vHjWorldPos.y) * smoothstep(9.2, 7.2, hjPondDistR);',
+            'roughnessFactor = mix(roughnessFactor, 0.28, hjWetRoughMask);'
+          ].join('\n')
+        );
+    };
 
-    // 02. 加工石畳・石積み（発進デッキ天板・縁石・風車石土台・頂上テラス）
+    // 02. 発進台3D立体敷石専用マテリアル（1024x1024 非反復3階層敷石マップ＋4岩種バリエーション）
+    mats.mat_launchpad_flagstone = new THREE.MeshStandardMaterial({
+      name: 'mat_launchpad_flagstone',
+      map: tex.launchpadFlagstone.map,
+      bumpMap: tex.launchpadFlagstone.bumpMap,
+      bumpScale: 0.20,
+      roughnessMap: tex.launchpadFlagstone.roughnessMap,
+      roughness: 0.83,
+      metalness: 0.02,
+      envMapIntensity: 0.26,
+      vertexColors: false
+    });
+
+    // 03. 加工石積み（風車石土台・階段・頂上テラス＆台座）
     mats.mat_stone_masonry = new THREE.MeshStandardMaterial({
       name: 'mat_stone_masonry',
       map: tex.stone.map,
       bumpMap: tex.stone.bumpMap,
-      bumpScale: 0.16,
+      bumpScale: 0.18,
       roughnessMap: tex.stone.roughnessMap,
-      roughness: 0.80,
+      roughness: 0.82,
       metalness: 0.02,
-      envMapIntensity: 0.32,
-      vertexColors: false
-    });
-
-    // 03. 自然岩（層状節理・花崗岩粒子・苔パッチ、InstancedMesh.setColorAt 対応のため vertexColors: false）
-    mats.mat_natural_rock = new THREE.MeshStandardMaterial({
-      name: 'mat_natural_rock',
-      map: tex.naturalRock.map,
-      bumpMap: tex.naturalRock.bumpMap,
-      bumpScale: 0.21,
-      roughnessMap: tex.naturalRock.roughnessMap,
-      roughness: 0.89,
-      metalness: 0.0,
       envMapIntensity: 0.28,
       vertexColors: false
     });
 
-    // 04. 樹皮（深い縦溝を持つマット誘電体）
+    // 04. 発進台中央コンパス基盤・深暗玄武岩インレイ (#1e222a)
+    mats.mat_basalt_inlay = new THREE.MeshStandardMaterial({
+      name: 'mat_basalt_inlay',
+      color: new THREE.Color(0x1e222a),
+      bumpMap: tex.naturalRock.bumpMap,
+      bumpScale: 0.06,
+      roughnessMap: tex.naturalRock.roughnessMap,
+      roughness: 0.76,
+      metalness: 0.04,
+      envMapIntensity: 0.20
+    });
+
+    // 05. 発進台コンパス副方位・象牙石灰岩インレイ (#dfd6c2)
+    mats.mat_ivory_limestone = new THREE.MeshStandardMaterial({
+      name: 'mat_ivory_limestone',
+      color: new THREE.Color(0xebe2ce),
+      map: tex.launchpadFlagstone.map,
+      bumpMap: tex.launchpadFlagstone.bumpMap,
+      bumpScale: 0.05,
+      roughnessMap: tex.launchpadFlagstone.roughnessMap,
+      roughness: 0.64,
+      metalness: 0.02,
+      envMapIntensity: 0.32
+    });
+
+    // 06. 自然岩（池岸ウェットゾーンでの濡れ艶分離対応、setColorAt 用に vertexColors: false）
+    mats.mat_natural_rock = new THREE.MeshStandardMaterial({
+      name: 'mat_natural_rock',
+      map: tex.naturalRock.map,
+      bumpMap: tex.naturalRock.bumpMap,
+      bumpScale: 0.22,
+      roughnessMap: tex.naturalRock.roughnessMap,
+      roughness: 0.89,
+      metalness: 0.0,
+      envMapIntensity: 0.24,
+      vertexColors: false
+    });
+    mats.mat_natural_rock.customProgramCacheKey = function () { return 'hj_natural_rock_wet_v3'; };
+    mats.mat_natural_rock.onBeforeCompile = function (shader) {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vHjRockWorld;')
+        .replace(
+          '#include <project_vertex>',
+          [
+            '#include <project_vertex>',
+            'vec4 hjRwp = vec4( transformed, 1.0 );',
+            '#ifdef USE_INSTANCING',
+            '  hjRwp = instanceMatrix * hjRwp;',
+            '#endif',
+            'hjRwp = modelMatrix * hjRwp;',
+            'vHjRockWorld = hjRwp.xyz;'
+          ].join('\n')
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vHjRockWorld;')
+        .replace(
+          '#include <color_fragment>',
+          [
+            '#include <color_fragment>',
+            'float rPondDist = length(vHjRockWorld.xz - vec2(-12.5, -7.5));',
+            'float rWet = smoothstep(0.24, 0.04, vHjRockWorld.y) * smoothstep(9.5, 7.0, rPondDist);',
+            'diffuseColor.rgb *= mix(1.0, 0.50, rWet);'
+          ].join('\n')
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          [
+            '#include <roughnessmap_fragment>',
+            'float rPondDist2 = length(vHjRockWorld.xz - vec2(-12.5, -7.5));',
+            'float rWet2 = smoothstep(0.24, 0.04, vHjRockWorld.y) * smoothstep(9.5, 7.0, rPondDist2);',
+            'roughnessFactor = mix(roughnessFactor, 0.26, rWet2);'
+          ].join('\n')
+        );
+    };
+
+    // 07. 樹皮（深い縦溝を持つ完全マット誘電体）
     mats.mat_wood_bark = new THREE.MeshStandardMaterial({
       name: 'mat_wood_bark',
       map: tex.woodBark.map,
       bumpMap: tex.woodBark.bumpMap,
-      bumpScale: 0.22,
+      bumpScale: 0.24,
       roughnessMap: tex.woodBark.roughnessMap,
-      roughness: 0.90,
+      roughness: 0.92,
       metalness: 0.0,
-      envMapIntensity: 0.26
+      envMapIntensity: 0.20
     });
 
-    // 05. 加工木枠（発進台木枠・木箱・背負い板・風車梁・頂上曲木アーチ）
+    // 08. 加工木枠（発進台木枠・木箱・背負い板・風車梁＆格子桟・頂上曲木アーチ）
     mats.mat_wood_frame = new THREE.MeshStandardMaterial({
       name: 'mat_wood_frame',
       map: tex.woodCarved.map,
       bumpMap: tex.woodCarved.bumpMap,
-      bumpScale: 0.10,
+      bumpScale: 0.11,
       roughnessMap: tex.woodCarved.roughnessMap,
-      roughness: 0.68,
-      metalness: 0.03,
-      envMapIntensity: 0.34
+      roughness: 0.70,
+      metalness: 0.02,
+      envMapIntensity: 0.28
     });
 
-    // 06. 切り株・丸太断面（同心円年輪22重・心材/辺材・乾燥割れ目）
+    // 09. 切り株・丸太断面（同心円年輪22重・心材/辺材・乾燥割れ目）
     mats.mat_wood_endgrain = new THREE.MeshStandardMaterial({
       name: 'mat_wood_endgrain',
       map: tex.woodEndGrain.map,
       bumpMap: tex.woodEndGrain.bumpMap,
       bumpScale: 0.15,
       roughnessMap: tex.woodEndGrain.roughnessMap,
-      roughness: 0.84,
+      roughness: 0.85,
       metalness: 0.0,
-      envMapIntensity: 0.28
+      envMapIntensity: 0.22
     });
 
-    // 07. 織り布（ハーネス・風車羽根・吹き流し・燕尾タペストリー旗・緊急ハンカチ傘）
+    // 10. 茜色織り布（ハーネス・吹き流し・燕尾タペストリー旗・緊急ハンカチ傘専用）
     mats.mat_fabric_strap = new THREE.MeshStandardMaterial({
       name: 'mat_fabric_strap',
       map: tex.fabric.map,
       bumpMap: tex.fabric.bumpMap,
       bumpScale: 0.14,
       roughnessMap: tex.fabric.roughnessMap,
-      roughness: 0.88,
+      roughness: 0.89,
       metalness: 0.0,
-      envMapIntensity: 0.28,
+      envMapIntensity: 0.22,
       side: THREE.DoubleSide
     });
 
-    // 08. ブラッシュド鋼（鋭いIBL環境反射＋ノズル下端熱焼けテンパー）
+    // 11. 風車羽根＆麻ロープ専用・生成りアイボリー麻帆布 (#efe3c8、太陽光透過SSS付き)
+    mats.mat_sail_canvas = new THREE.MeshStandardMaterial({
+      name: 'mat_sail_canvas',
+      map: tex.sailCanvas.map,
+      bumpMap: tex.sailCanvas.bumpMap,
+      bumpScale: 0.12,
+      roughnessMap: tex.sailCanvas.roughnessMap,
+      roughness: 0.89,
+      metalness: 0.0,
+      envMapIntensity: 0.22,
+      side: THREE.DoubleSide
+    });
+    mats.mat_sail_canvas.customProgramCacheKey = function () { return 'hj_sail_canvas_sss_v3'; };
+    mats.mat_sail_canvas.onBeforeCompile = function (shader) {
+      shader.uniforms.uSunDirView = sharedLightingUniforms.uSunDirView;
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uSunDirView;')
+        .replace(
+          '#include <tonemapping_fragment>',
+          [
+            'vec3 sailView = normalize( vViewPosition );',
+            'float sailBackSun = pow( clamp( dot( -uSunDirView, sailView ), 0.0, 1.0 ), 2.2 ) * 0.24;',
+            'gl_FragColor.rgb += sailBackSun * vec3( 0.96, 0.84, 0.58 ) * diffuseColor.rgb;',
+            '#include <tonemapping_fragment>'
+          ].join('\n')
+        );
+    };
+
+    // 12. ハムスターの鼻専用・しっとりした淡紅色皮膚質感 (#d87479、微細毛穴バンプ、織り布ステッチ一切なし)
+    mats.mat_hamster_nose = new THREE.MeshStandardMaterial({
+      name: 'mat_hamster_nose',
+      map: tex.noseSkin.map,
+      bumpMap: tex.noseSkin.bumpMap,
+      bumpScale: 0.018,
+      roughnessMap: tex.noseSkin.roughnessMap,
+      roughness: 0.34,
+      metalness: 0.0,
+      envMapIntensity: 0.65
+    });
+    mats.mat_hamster_nose.customProgramCacheKey = function () { return 'hj_nose_skin_sss_v3'; };
+    mats.mat_hamster_nose.onBeforeCompile = function (shader) {
+      shader.uniforms.uSunDirView = sharedLightingUniforms.uSunDirView;
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uSunDirView;')
+        .replace(
+          '#include <tonemapping_fragment>',
+          [
+            'float noseSss = smoothstep( -0.35, 0.75, dot( normal, uSunDirView ) ) * 0.08;',
+            'gl_FragColor.rgb += noseSss * vec3( 0.88, 0.26, 0.30 );',
+            '#include <tonemapping_fragment>'
+          ].join('\n')
+        );
+    };
+
+    // 13. 小鳥の翼専用・柔らかな羽毛マテリアル（織り布誤流用を解消）
+    mats.mat_bird_feather = new THREE.MeshStandardMaterial({
+      name: 'mat_bird_feather',
+      map: tex.birdFeather.map,
+      bumpMap: tex.birdFeather.bumpMap,
+      bumpScale: 0.06,
+      roughnessMap: tex.birdFeather.roughnessMap,
+      roughness: 0.84,
+      metalness: 0.0,
+      envMapIntensity: 0.26
+    });
+
+    // 14. ブラッシュド鋼（鋭いIBL環境反射＋ノズル下端熱焼けテンパー）
     mats.mat_metal_steel = new THREE.MeshStandardMaterial({
       name: 'mat_metal_steel',
       map: tex.metalSteel.map,
@@ -436,45 +692,46 @@
       envMapIntensity: 1.32
     });
 
-    // 09. 研磨真鍮（高輝度環境反射）
+    // 15. 研磨真鍮（高輝度環境反射・発進台主方位ダイヤ稜線）
     mats.mat_metal_brass = new THREE.MeshStandardMaterial({
       name: 'mat_metal_brass',
+      color: new THREE.Color(0xf4d27a),
       map: tex.metalBrass.map,
       bumpMap: tex.metalBrass.bumpMap,
-      bumpScale: 0.06,
+      bumpScale: 0.055,
       roughnessMap: tex.metalBrass.roughnessMap,
-      roughness: 0.21,
+      roughness: 0.20,
       metalness: 0.90,
-      envMapIntensity: 1.40
+      envMapIntensity: 1.42
     });
 
-    // 10. 煤色暗部コーン・建築凹み暗部（ノズル内壁・風車の奥まった扉＆小窓の暗部アンカー）
+    // 16. 煤色暗部コーン・建築凹み暗部（ノズル内壁・風車扉/窓凹み・軒裏ソフィットの引き締まった暗部アンカー）
     mats.mat_nozzle_soot = new THREE.MeshStandardMaterial({
       name: 'mat_nozzle_soot',
-      color: new THREE.Color(0x161922),
+      color: new THREE.Color(0x0f1219),
       bumpMap: tex.metalSteel.bumpMap,
       bumpScale: 0.05,
       roughnessMap: tex.metalSteel.roughnessMap,
-      roughness: 0.85,
-      metalness: 0.08,
-      envMapIntensity: 0.16,
+      roughness: 0.90,
+      metalness: 0.06,
+      envMapIntensity: 0.10,
       side: THREE.DoubleSide
     });
 
-    // 11. 池の水面（深さによる水底透過と視線角フレネル鏡面反射）
+    // 17. 池の水面（深さによる水底透過と視線角フレネル鏡面反射）
     mats.mat_water_pond = new THREE.MeshStandardMaterial({
       name: 'mat_water_pond',
       map: tex.water.map,
       bumpMap: tex.water.bumpMap,
       bumpScale: 0.08,
       roughnessMap: tex.water.roughnessMap,
-      roughness: 0.09,
+      roughness: 0.08,
       metalness: 0.12,
-      envMapIntensity: 1.45,
+      envMapIntensity: 1.48,
       transparent: true,
-      opacity: 0.82
+      opacity: 0.84
     });
-    mats.mat_water_pond.customProgramCacheKey = function () { return 'hamster_water_fresnel_v2'; };
+    mats.mat_water_pond.customProgramCacheKey = function () { return 'hj_water_fresnel_v3'; };
     mats.mat_water_pond.onBeforeCompile = function (shader) {
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nattribute float aWaterDepth;\nvarying float vWaterDepth;')
@@ -486,31 +743,45 @@
           [
             'vec3 wViewDir = normalize( vViewPosition );',
             'float wFresnel = pow( 1.0 - clamp( dot( normal, wViewDir ), 0.0, 1.0 ), 2.8 );',
-            'vec3 deepPondLinear = vec3( 0.005, 0.055, 0.078 ); // #0f424e',
+            'vec3 deepPondLinear = vec3( 0.004, 0.046, 0.068 );',
             'vec3 skyReflectLinear = vec3( 0.42, 0.68, 0.92 );',
-            'gl_FragColor.rgb = mix( gl_FragColor.rgb, deepPondLinear + gl_FragColor.rgb * 0.38, clamp( vWaterDepth * 0.72, 0.0, 0.78 ) );',
-            'gl_FragColor.rgb += skyReflectLinear * wFresnel * 0.36;',
+            'gl_FragColor.rgb = mix( gl_FragColor.rgb, deepPondLinear + gl_FragColor.rgb * 0.34, clamp( vWaterDepth * 0.76, 0.0, 0.82 ) );',
+            'gl_FragColor.rgb += skyReflectLinear * wFresnel * 0.38;',
             'float shoreSoft = smoothstep( 0.0, 0.07, vWaterDepth );',
-            'float depthOpacity = mix( 0.50, 0.94, clamp( vWaterDepth * 0.76 + wFresnel * 0.58, 0.0, 1.0 ) );',
-            'gl_FragColor.a = depthOpacity * ( 0.32 + 0.68 * shoreSoft );',
+            'float depthOpacity = mix( 0.48, 0.95, clamp( vWaterDepth * 0.78 + wFresnel * 0.58, 0.0, 1.0 ) );',
+            'gl_FragColor.a = depthOpacity * ( 0.30 + 0.70 * shoreSoft );',
             '#include <tonemapping_fragment>'
           ].join('\n')
         );
     };
 
-    // 12 & 13. ハムスター毛並み（微細起毛バンプ＋かすめ角フレネル逆光リム）
+    // 18 & 19. ハムスター毛並み（太陽光方向マスク付きフレネルリム ＋ ベルト下・首元・脇下頂点AO減衰 ×0.62）
     function attachFurRimShader(mat, keyName) {
       mat.customProgramCacheKey = function () { return keyName; };
       mat.onBeforeCompile = function (shader) {
-        shader.fragmentShader = shader.fragmentShader.replace(
-          '#include <tonemapping_fragment>',
-          [
-            'vec3 furViewDir = normalize( vViewPosition );',
-            'float furRim = pow( 1.0 - clamp( dot( normal, furViewDir ), 0.0, 1.0 ), 3.2 ) * 0.26;',
-            'gl_FragColor.rgb += furRim * vec3( 1.0, 0.72, 0.36 );',
-            '#include <tonemapping_fragment>'
-          ].join('\n')
-        );
+        shader.uniforms.uSunDirView = sharedLightingUniforms.uSunDirView;
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nattribute float aFurOcc;\nvarying float vFurOcc;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvFurOcc = aFurOcc;');
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform vec3 uSunDirView;\nvarying float vFurOcc;')
+          .replace(
+            '#include <color_fragment>',
+            [
+              '#include <color_fragment>',
+              'diffuseColor.rgb *= ( 1.0 - 0.38 * clamp( vFurOcc, 0.0, 1.0 ) );'
+            ].join('\n')
+          )
+          .replace(
+            '#include <tonemapping_fragment>',
+            [
+              'vec3 furViewDir = normalize( vViewPosition );',
+              'float furSunMask = 0.18 + 0.82 * smoothstep( -0.25, 0.55, dot( normal, uSunDirView ) );',
+              'float furRim = pow( 1.0 - clamp( dot( normal, furViewDir ), 0.0, 1.0 ), 3.2 ) * 0.28 * furSunMask * ( 1.0 - 0.45 * clamp( vFurOcc, 0.0, 1.0 ) );',
+              'gl_FragColor.rgb += furRim * vec3( 1.0, 0.72, 0.36 );',
+              '#include <tonemapping_fragment>'
+            ].join('\n')
+          );
       };
     }
 
@@ -520,11 +791,11 @@
       bumpMap: tex.furGold.bumpMap,
       bumpScale: 0.068,
       roughnessMap: tex.furGold.roughnessMap,
-      roughness: 0.90,
+      roughness: 0.91,
       metalness: 0.0,
-      envMapIntensity: 0.32
+      envMapIntensity: 0.26
     });
-    attachFurRimShader(mats.mat_hamster_fur_gold, 'hamster_fur_gold_rim_v2');
+    attachFurRimShader(mats.mat_hamster_fur_gold, 'hj_fur_gold_rim_v3');
 
     mats.mat_hamster_fur_cream = new THREE.MeshStandardMaterial({
       name: 'mat_hamster_fur_cream',
@@ -532,13 +803,13 @@
       bumpMap: tex.furCream.bumpMap,
       bumpScale: 0.056,
       roughnessMap: tex.furCream.roughnessMap,
-      roughness: 0.90,
+      roughness: 0.91,
       metalness: 0.0,
-      envMapIntensity: 0.32
+      envMapIntensity: 0.26
     });
-    attachFurRimShader(mats.mat_hamster_fur_cream, 'hamster_fur_cream_rim_v2');
+    attachFurRimShader(mats.mat_hamster_fur_cream, 'hj_fur_cream_rim_v3');
 
-    // 14. 瞳・口元（IBL空ハイライトを映す濡れた艶）
+    // 20. 瞳・口元（IBL空ハイライトを映す濡れた艶）
     mats.mat_hamster_feature = new THREE.MeshStandardMaterial({
       name: 'mat_hamster_feature',
       map: tex.feature.map,
@@ -550,7 +821,7 @@
       envMapIntensity: 1.40
     });
 
-    // 15. 伸縮燃料タンク外装クリアコートガラス（中央は透明で内部燃料が鮮明に見え、輪郭縁が鋭く反射）
+    // 21. 伸縮燃料タンク外装クリアコートガラス
     mats.mat_tank_glass = new THREE.MeshPhysicalMaterial({
       name: 'mat_tank_glass',
       map: tex.glass.map,
@@ -565,7 +836,7 @@
       depthWrite: false
     });
 
-    // 16. 黄金液体燃料（自己発光＋メニスカス艶）
+    // 22. 黄金液体燃料
     mats.mat_fuel_liquid = new THREE.MeshStandardMaterial({
       name: 'mat_fuel_liquid',
       map: tex.liquid.map,
@@ -580,7 +851,7 @@
       envMapIntensity: 0.90
     });
 
-    // 17. ひまわり種シェル外殻
+    // 23. ひまわり種シェル外殻
     mats.mat_seed_shell = new THREE.MeshStandardMaterial({
       name: 'mat_seed_shell',
       map: tex.seedShell.map,
@@ -589,23 +860,95 @@
       roughnessMap: tex.seedShell.roughnessMap,
       roughness: 0.52,
       metalness: 0.05,
-      envMapIntensity: 0.44
+      envMapIntensity: 0.42
     });
 
-    // 18. 草・木の葉（薄膜サブサーフェス太陽透過光、InstancedMesh.setColorAt 用に vertexColors: false）
+    // 24. 樹冠専用マテリアル mat_tree_canopy（完全マット roughness:0.93, envMapIntensity:0.15, 影面発光ゼロ, 内部AO ×0.28）
+    function attachTreeCanopyShader(mat, keyName) {
+      mat.customProgramCacheKey = function () { return keyName; };
+      mat.onBeforeCompile = function (shader) {
+        shader.uniforms.uSunDirView = sharedLightingUniforms.uSunDirView;
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nattribute float aCanopyOcc;\nvarying float vCanopyOcc;')
+          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCanopyOcc = aCanopyOcc;');
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', '#include <common>\nuniform vec3 uSunDirView;\nvarying float vCanopyOcc;')
+          .replace(
+            '#include <color_fragment>',
+            [
+              '#include <color_fragment>',
+              '// 樹冠下部・内奥の自己遮蔽AO乗算（最暗部 ×0.28 で深い葉陰を形成）',
+              'float canopyAO = 1.0 - 0.72 * clamp( vCanopyOcc, 0.0, 1.0 );',
+              'diffuseColor.rgb *= canopyAO;'
+            ].join('\n')
+          )
+          .replace(
+            '#include <tonemapping_fragment>',
+            [
+              '// 影面全体の発光を廃止し、外縁シルエットのかすめ角かつ太陽光が背後から差す箇所のみに限定した薄膜散乱',
+              'vec3 leafViewDir = normalize( vViewPosition );',
+              'float rimMask = pow( 1.0 - clamp( dot( normal, leafViewDir ), 0.0, 1.0 ), 2.8 );',
+              'float sunGrazing = smoothstep( -0.25, 0.55, dot( normal, uSunDirView ) );',
+              'float backSun = pow( clamp( dot( -uSunDirView, leafViewDir ), 0.0, 1.0 ), 2.6 );',
+              'float outerMask = 1.0 - 0.68 * clamp( vCanopyOcc, 0.0, 1.0 );',
+              'float canopySss = rimMask * ( 0.12 * sunGrazing + 0.26 * backSun ) * outerMask;',
+              'gl_FragColor.rgb += canopySss * vec3( 0.28, 0.66, 0.05 ) * ( 0.35 + 0.85 * diffuseColor.rgb );',
+              '#include <tonemapping_fragment>'
+            ].join('\n')
+          );
+      };
+    }
+
+    mats.mat_tree_canopy = new THREE.MeshStandardMaterial({
+      name: 'mat_tree_canopy',
+      map: tex.treeCanopy.map,
+      bumpMap: tex.treeCanopy.bumpMap,
+      bumpScale: 0.26,
+      roughnessMap: tex.treeCanopy.roughnessMap,
+      roughness: 0.93,
+      metalness: 0.0,
+      envMapIntensity: 0.15,
+      vertexColors: false
+    });
+    attachTreeCanopyShader(mats.mat_tree_canopy, 'hj_tree_canopy_v3');
+
+    // 25. 樹冠外縁切り抜き葉房カード専用 mat_tree_leaf_card（alphaTest: 0.42 ＋ 木漏れ日シャドウ用 customDepthMaterial）
+    mats.mat_tree_leaf_card = new THREE.MeshStandardMaterial({
+      name: 'mat_tree_leaf_card',
+      map: tex.treeLeafCard.map,
+      bumpMap: tex.treeLeafCard.bumpMap,
+      bumpScale: 0.20,
+      roughnessMap: tex.treeLeafCard.roughnessMap,
+      alphaMap: tex.treeLeafCard.alphaMap,
+      alphaTest: 0.42,
+      side: THREE.DoubleSide,
+      roughness: 0.90,
+      metalness: 0.0,
+      envMapIntensity: 0.15,
+      vertexColors: false
+    });
+    attachTreeCanopyShader(mats.mat_tree_leaf_card, 'hj_tree_leaf_card_v3');
+
+    mats._leafCardDepthMaterial = new THREE.MeshDepthMaterial({
+      depthPacking: THREE.RGBADepthPacking,
+      alphaMap: tex.treeLeafCard.alphaMap,
+      alphaTest: 0.42
+    });
+
+    // 26. 草タフト・ガマ・シダ葉（単葉テクスチャ専用、樹木への流用を全廃）
     mats.mat_foliage_leaf = new THREE.MeshStandardMaterial({
       name: 'mat_foliage_leaf',
       map: tex.leaf.map,
       bumpMap: tex.leaf.bumpMap,
       bumpScale: 0.09,
       roughnessMap: tex.leaf.roughnessMap,
-      roughness: 0.72,
+      roughness: 0.86,
       metalness: 0.0,
-      envMapIntensity: 0.35,
+      envMapIntensity: 0.22,
       side: THREE.DoubleSide,
       vertexColors: false
     });
-    mats.mat_foliage_leaf.customProgramCacheKey = function () { return 'hamster_foliage_sss_v2'; };
+    mats.mat_foliage_leaf.customProgramCacheKey = function () { return 'hj_grass_blade_sss_v3'; };
     mats.mat_foliage_leaf.onBeforeCompile = function (shader) {
       shader.uniforms.uSunDirView = sharedLightingUniforms.uSunDirView;
       shader.fragmentShader = shader.fragmentShader
@@ -613,29 +956,28 @@
         .replace(
           '#include <tonemapping_fragment>',
           [
-            'vec3 leafViewDir = normalize( vViewPosition );',
-            'float leafSss = pow( clamp( dot( -uSunDirView, leafViewDir ), 0.0, 1.0 ), 2.4 ) * 0.30 + clamp( dot( -normal, uSunDirView ), 0.0, 1.0 ) * 0.22;',
-            'vec3 leafTransmit = vec3( 0.33, 0.76, 0.04 ) * ( 0.45 + 0.85 * diffuseColor.rgb ); // #9ce236',
-            'gl_FragColor.rgb += leafSss * leafTransmit;',
+            'vec3 bladeViewDir = normalize( vViewPosition );',
+            'float bladeBackSun = pow( clamp( dot( -uSunDirView, bladeViewDir ), 0.0, 1.0 ), 2.5 ) * 0.24;',
+            'gl_FragColor.rgb += bladeBackSun * vec3( 0.30, 0.72, 0.05 ) * ( 0.40 + 0.80 * diffuseColor.rgb );',
             '#include <tonemapping_fragment>'
           ].join('\n')
         );
     };
 
-    // 19. 花弁（みずみずしいクチクラ光沢＋暖橙サブサーフェス透過光、setColorAt 用に vertexColors: false）
+    // 27. 花弁（みずみずしいクチクラ艶＋逆光透過光）
     mats.mat_flower_petal = new THREE.MeshStandardMaterial({
       name: 'mat_flower_petal',
       map: tex.petal.map,
       bumpMap: tex.petal.bumpMap,
       bumpScale: 0.05,
       roughnessMap: tex.petal.roughnessMap,
-      roughness: 0.52,
+      roughness: 0.54,
       metalness: 0.0,
-      envMapIntensity: 0.45,
+      envMapIntensity: 0.36,
       side: THREE.DoubleSide,
       vertexColors: false
     });
-    mats.mat_flower_petal.customProgramCacheKey = function () { return 'hamster_petal_sss_v2'; };
+    mats.mat_flower_petal.customProgramCacheKey = function () { return 'hj_petal_sss_v3'; };
     mats.mat_flower_petal.onBeforeCompile = function (shader) {
       shader.uniforms.uSunDirView = sharedLightingUniforms.uSunDirView;
       shader.fragmentShader = shader.fragmentShader
@@ -644,47 +986,116 @@
           '#include <tonemapping_fragment>',
           [
             'vec3 petalViewDir = normalize( vViewPosition );',
-            'float petalSss = pow( clamp( dot( -uSunDirView, petalViewDir ), 0.0, 1.0 ), 2.4 ) * 0.30 + clamp( dot( -normal, uSunDirView ), 0.0, 1.0 ) * 0.22;',
-            'gl_FragColor.rgb += petalSss * diffuseColor.rgb * vec3( 1.0, 0.48, 0.12 ); // #ffb85c',
+            'float petalSss = pow( clamp( dot( -uSunDirView, petalViewDir ), 0.0, 1.0 ), 2.4 ) * 0.28;',
+            'gl_FragColor.rgb += petalSss * diffuseColor.rgb * vec3( 1.0, 0.48, 0.12 );',
             '#include <tonemapping_fragment>'
           ].join('\n')
         );
     };
 
-    // 20. 彫塑的立体積雲（雲底の青灰セルフシャドウ #758eb4 と太陽方向のシルバーライニング縁散乱）
+    // 28. 複合積雲マテリアル mat_cloud_puff（fog:false、雲塊高さ aCloudHeight 連動の深青紫灰 #465a7d 雲底陰影＋ソフト縁散乱）
     mats.mat_cloud_puff = new THREE.MeshStandardMaterial({
       name: 'mat_cloud_puff',
       map: tex.cloud.map,
       bumpMap: tex.cloud.bumpMap,
-      bumpScale: 0.08,
+      bumpScale: 0.11,
       roughnessMap: tex.cloud.roughnessMap,
-      roughness: 0.92,
+      roughness: 0.95,
       metalness: 0.0,
-      envMapIntensity: 0.38
+      envMapIntensity: 0.22,
+      fog: false
     });
-    mats.mat_cloud_puff.customProgramCacheKey = function () { return 'hamster_cloud_silver_v2'; };
+    mats.mat_cloud_puff.customProgramCacheKey = function () { return 'hj_composite_cloud_v3'; };
     mats.mat_cloud_puff.onBeforeCompile = function (shader) {
       shader.uniforms.uSunDirView = sharedLightingUniforms.uSunDirView;
       shader.uniforms.uUpDirView = sharedLightingUniforms.uUpDirView;
+      shader.uniforms.uCameraPosWorld = sharedLightingUniforms.uCameraPosWorld;
+      shader.uniforms.uCloudAtmosphereColor = sharedLightingUniforms.uCloudAtmosphereColor;
+      shader.uniforms.uStarBlend = sharedLightingUniforms.uStarBlend;
+
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          [
+            '#include <common>',
+            'attribute float aCloudHeight;',
+            'attribute float aCloudEdge;',
+            'varying float vCloudHeight;',
+            'varying float vCloudEdge;',
+            'varying vec3 vCloudWorldPos;'
+          ].join('\n')
+        )
+        .replace(
+          '#include <project_vertex>',
+          [
+            '#include <project_vertex>',
+            'vCloudHeight = aCloudHeight;',
+            'vCloudEdge = aCloudEdge;',
+            'vec4 hjCwp = vec4( transformed, 1.0 );',
+            '#ifdef USE_INSTANCING',
+            '  hjCwp = instanceMatrix * hjCwp;',
+            '#endif',
+            'hjCwp = modelMatrix * hjCwp;',
+            'vCloudWorldPos = hjCwp.xyz;'
+          ].join('\n')
+        );
+
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform vec3 uSunDirView;\nuniform vec3 uUpDirView;')
+        .replace(
+          '#include <common>',
+          [
+            '#include <common>',
+            'uniform vec3 uSunDirView;',
+            'uniform vec3 uUpDirView;',
+            'uniform vec3 uCameraPosWorld;',
+            'uniform vec3 uCloudAtmosphereColor;',
+            'uniform float uStarBlend;',
+            'varying float vCloudHeight;',
+            'varying float vCloudEdge;',
+            'varying vec3 vCloudWorldPos;'
+          ].join('\n')
+        )
         .replace(
           '#include <tonemapping_fragment>',
           [
             'vec3 cViewDir = normalize( vViewPosition );',
             'float worldUpN = dot( normal, normalize( uUpDirView ) );',
-            'float bellyMask = smoothstep( 0.32, -0.68, worldUpN );',
-            'vec3 cloudBellyTint = vec3( 0.20, 0.30, 0.50 ); // #758eb4 リニア青灰陰影',
-            'gl_FragColor.rgb *= mix( vec3( 1.0 ), cloudBellyTint, bellyMask * 0.72 );',
-            'float sunForward = 0.45 + 0.55 * clamp( dot( -uSunDirView, cViewDir ), 0.0, 1.0 );',
-            'float silverRim = pow( 1.0 - clamp( dot( normal, cViewDir ), 0.0, 1.0 ), 2.6 ) * 0.22 * sunForward;',
-            'gl_FragColor.rgb += silverRim * vec3( 1.0, 0.96, 0.88 );',
+            'float sunN = dot( normal, normalize( uSunDirView ) );',
+            '',
+            '// 複合雲塊内の正規化高さ aCloudHeight (0=雲底フラットベース .. 1=雲頂タレット) と法線による多層セルフシャドウ',
+            'float macroBaseMask = smoothstep( 0.44, 0.04, vCloudHeight );',
+            'float normalBellyMask = smoothstep( 0.36, -0.62, worldUpN );',
+            'float deepBaseMask = clamp( macroBaseMask * 0.72 + normalBellyMask * 0.56 - max(0.0, sunN) * 0.20, 0.0, 1.0 );',
+            'float midCreviceMask = smoothstep( 0.72, 0.22, vCloudHeight ) * smoothstep( 0.45, -0.25, sunN );',
+            '',
+            '// 中腹渦陰影 #7d93b8 (linear ≈ 0.21, 0.29, 0.48) 〜 雲底深青紫灰 #465a7d (linear ≈ 0.11, 0.17, 0.30)',
+            'vec3 midCreviceCol = vec3( 0.21, 0.29, 0.48 );',
+            'vec3 deepBellyCol = vec3( 0.11, 0.17, 0.30 );',
+            'gl_FragColor.rgb *= mix( vec3( 1.0 ), midCreviceCol, midCreviceMask * 0.62 );',
+            'gl_FragColor.rgb = mix( gl_FragColor.rgb, gl_FragColor.rgb * 0.22 + deepBellyCol * 0.85, deepBaseMask * 0.86 );',
+            '',
+            '// 雲頂タレット陽当たり部の暖白ハイライト (#fffaf0)',
+            'float crownSun = smoothstep( 0.52, 0.96, vCloudHeight ) * smoothstep( -0.05, 0.75, sunN );',
+            'gl_FragColor.rgb += crownSun * vec3( 0.16, 0.14, 0.10 ) * ( 1.0 - uStarBlend * 0.65 );',
+            '',
+            '// 硬い輪郭線を消すソフトな外縁大気馴染み＆ミー散乱リム',
+            'float grazing = pow( 1.0 - clamp( dot( normal, cViewDir ), 0.0, 1.0 ), 2.2 );',
+            'float softFringe = clamp( grazing * ( 0.45 + 0.55 * vCloudEdge ), 0.0, 0.72 );',
+            'float sunForward = pow( clamp( dot( -uSunDirView, cViewDir ), 0.0, 1.0 ), 2.0 );',
+            'vec3 mieWarm = vec3( 1.0, 0.95, 0.85 ) * ( 0.10 + 0.22 * sunForward ) * ( 0.35 + 0.65 * vCloudHeight );',
+            'gl_FragColor.rgb = mix( gl_FragColor.rgb, uCloudAtmosphereColor, softFringe * 0.42 );',
+            'gl_FragColor.rgb += grazing * mieWarm * ( 1.0 - deepBaseMask * 0.65 );',
+            '',
+            '// 距離140m以遠のみ高度連動の大気色を最大22%だけブレンド（地上白フォグによる陰影消失を完全防止）',
+            'float cloudDist = length( vCloudWorldPos - uCameraPosWorld );',
+            'float farAtmo = smoothstep( 140.0, 310.0, cloudDist ) * 0.22;',
+            'gl_FragColor.rgb = mix( gl_FragColor.rgb, uCloudAtmosphereColor, farAtmo );',
             '#include <tonemapping_fragment>'
           ].join('\n')
         );
     };
 
-    // 21. 星結晶
+    // 29. 星結晶
     mats.mat_star_crystal = new THREE.MeshStandardMaterial({
       name: 'mat_star_crystal',
       map: tex.star.map,
@@ -699,7 +1110,7 @@
       envMapIntensity: 1.25
     });
 
-    // 22. 月面
+    // 30. 月面
     mats.mat_moon_surface = new THREE.MeshStandardMaterial({
       name: 'mat_moon_surface',
       map: tex.moon.map,
@@ -713,7 +1124,7 @@
       metalness: 0.06
     });
 
-    // 23. ノズル奥の発光コア
+    // 31. ノズル奥の発光コア
     mats.mat_nozzle_core = new THREE.MeshStandardMaterial({
       name: 'mat_nozzle_core',
       map: tex.nozzleCore.map,
@@ -724,28 +1135,24 @@
       metalness: 0.10
     });
 
-    // 24. 360度3重遠景山並みリング（頂点シェーディング＋フォグ空気遠近）
+    // 32. 360度3重遠景浸食山脈（リッジドFBM頂点シェーディング＋フォグ空気遠近）
     mats.mat_distant_mountain = new THREE.MeshStandardMaterial({
       name: 'mat_distant_mountain',
       bumpMap: tex.naturalRock.bumpMap,
-      bumpScale: 0.08,
+      bumpScale: 0.11,
       roughnessMap: tex.naturalRock.roughnessMap,
-      roughness: 0.94,
+      roughness: 0.95,
       metalness: 0.0,
-      envMapIntensity: 0.22,
+      envMapIntensity: 0.16,
       vertexColors: true
     });
 
-    /**
-     * 25. 乗算接触影AOデカール
-     * Three.js r128 において任意の opacity (0..1) でも外縁白 (#ffffff) が完全に無色透明（乗算単位元 1.0）になる
-     * 真のプリマルチプライド乗算ブレンド dst * mix(1.0, src, opacity) を適用（toneMapped:false, fog:false で四角境界を完全排除）。
-     */
+    // 33. ソリッド乗算接触影AOデカール（中心 rgb(18,20,18) 引き締め版、opacity: 0.92）
     mats.mat_contact_ao = new THREE.MeshBasicMaterial({
       name: 'mat_contact_ao',
       map: tex.contactAO.map,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.92,
       depthWrite: false,
       toneMapped: false,
       fog: false,
@@ -759,18 +1166,37 @@
       polygonOffsetUnits: -2
     });
 
-    // 26. 地平線基準の非線形大気カーブ＋上層巻雲＋太陽グロー＋天の川星雲スカイドーム
+    // 34. 外周オーバーハング専用リング乗算接触影AO（発進台木枠外周・風車石土台外周直下に濃い接地暗部を形成）
+    mats.mat_ring_ao = new THREE.MeshBasicMaterial({
+      name: 'mat_ring_ao',
+      map: tex.ringOverhangAO.map,
+      transparent: true,
+      opacity: 0.94,
+      depthWrite: false,
+      toneMapped: false,
+      fog: false,
+      blending: THREE.CustomBlending,
+      blendEquation: THREE.AddEquation,
+      blendSrc: THREE.DstColorFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+      premultipliedAlpha: true,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
+    });
+
+    // 35. 非線形大気グラデーション＋上層巻雲＋新太陽方向ミー散乱＋天の川星雲スカイドーム
     mats.mat_sky_dome = new THREE.ShaderMaterial({
       name: 'mat_sky_dome',
       side: THREE.BackSide,
       depthWrite: false,
       fog: false,
       uniforms: {
-        uTopColor: { value: new THREE.Color(0x104596) },
-        uMidColor: { value: new THREE.Color(0x3d95e0) },
-        uBotColor: { value: new THREE.Color(0xcbe8f2) },
-        uLowerHazeColor: { value: new THREE.Color(0x88b4c4) },
-        uSunDir: { value: new THREE.Vector3(18.0, 21.0, 7.5).normalize() },
+        uTopColor: { value: new THREE.Color(0x0e3f8e) },
+        uMidColor: { value: new THREE.Color(0x3a8fd9) },
+        uBotColor: { value: new THREE.Color(0xc8e5f0) },
+        uLowerHazeColor: { value: new THREE.Color(0x7aa4b6) },
+        uSunDir: { value: defaultSunDir.clone() },
         uStarBlend: { value: 0.0 },
         uTime: { value: 0.0 }
       },
@@ -792,7 +1218,9 @@
         'varying vec3 vDir;',
         '',
         'float hashSky(vec2 p) {',
-        '  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);',
+        '  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));',
+        '  p3 += dot(p3, p3.yzx + 33.33);',
+        '  return fract((p3.x + p3.y) * p3.z);',
         '}',
         'float noiseSky(vec2 p) {',
         '  vec2 i = floor(p);',
@@ -803,9 +1231,10 @@
         '}',
         'float fbmSky(vec2 p) {',
         '  float s = 0.0; float a = 0.5;',
+        '  mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);',
         '  for (int i = 0; i < 4; i++) {',
         '    s += a * noiseSky(p);',
-        '    p = p * 2.07 + vec2(13.1, 7.7);',
+        '    p = rot * p * 2.07 + vec2(13.1, 7.7);',
         '    a *= 0.5;',
         '  }',
         '  return s;',
@@ -821,22 +1250,19 @@
         '    col = mix(uBotColor, uLowerHazeColor, clamp(-d.y * 3.0, 0.0, 1.0));',
         '  }',
         '',
-        '  // 上層巻雲（シーラス：0.12 < d.y < 0.65）の繊細な筋',
         '  if (d.y > 0.06 && uStarBlend < 0.95) {',
         '    vec2 skyUV = d.xz / (d.y + 0.22);',
         '    float wisp = fbmSky(vec2(skyUV.x * 1.45 + uTime * 0.008, skyUV.y * 3.2 - skyUV.x * 0.55));',
         '    float wisp2 = fbmSky(vec2(skyUV.x * 2.9 - wisp * 1.4, skyUV.y * 5.6));',
         '    float cirrusBand = smoothstep(0.10, 0.24, d.y) * smoothstep(0.68, 0.36, d.y);',
         '    float cirrus = smoothstep(0.54, 0.84, wisp * 0.62 + wisp2 * 0.48) * cirrusBand;',
-        '    col = mix(col, mix(vec3(0.92, 0.96, 1.0), uBotColor, 0.25), cirrus * 0.34 * (1.0 - uStarBlend));',
+        '    col = mix(col, mix(vec3(0.93, 0.97, 1.0), uBotColor, 0.22), cirrus * 0.32 * (1.0 - uStarBlend));',
         '  }',
         '',
-        '  // 太陽方向の大気ミー散乱グロー',
         '  float sunAmt = max(0.0, dot(d, normalize(uSunDir)));',
-        '  vec3 sunGlow = vec3(1.0, 0.86, 0.58) * pow(sunAmt, 10.0) * 0.20 + vec3(1.0, 0.95, 0.82) * pow(sunAmt, 64.0) * 0.34;',
-        '  col += sunGlow * (1.0 - uStarBlend * 0.78);',
+        '  vec3 sunGlow = vec3(1.0, 0.85, 0.55) * pow(sunAmt, 9.0) * 0.24 + vec3(1.0, 0.95, 0.82) * pow(sunAmt, 56.0) * 0.38;',
+        '  col += sunGlow * (1.0 - uStarBlend * 0.80);',
         '',
-        '  // 第3段階：背景天の川星雲グラデーションとプロシージャル微細星屑',
         '  if (uStarBlend > 0.01 && d.y > -0.05) {',
         '    float skyMask = smoothstep(-0.04, 0.16, d.y);',
         '    float mwAxis = exp(-pow((d.y - 0.48 + d.x * 0.36) * 3.2, 2.0));',
@@ -889,7 +1315,7 @@
     return geom;
   }
 
-  // ひまわり種シェル共通ジオメトリ（空中燃料カプセル＆地上補給木箱プロップで共用）
+  // ひまわり種シェル共通ジオメトリ
   function createSunflowerSeedHuskGeometry() {
     const seedPts = [];
     for (let i = 0; i <= 18; i++) {
@@ -901,7 +1327,7 @@
     return new THREE.LatheGeometry(seedPts, 24);
   }
 
-  // 王冠（一番星クラウン）メッシュグループ
+  // 王冠（一番星クラウン）
   function buildCrownGroup(mats) {
     const g = new THREE.Group();
     const profile = [
@@ -934,16 +1360,16 @@
   }
 
   /**
-   * 主役ハムスター＋2連ジェットバックパック＋中央伸縮クリアコート燃料タンクのリグ構築
+   * 主役ハムスター＋2連ジェットバックパック＋中央伸縮クリアコート燃料タンクのリグ構築（v3：専用鼻肌・ベルト下AO・ヒゲ8本・小毛房追加）
    */
   function buildHamsterRig(mats) {
     const root = new THREE.Group();
     const bodyTiltPivot = new THREE.Group();
     root.add(bodyTiltPivot);
 
-    // 1. 洋梨型のぷっくり胴体
+    // 1. 洋梨型のぷっくり胴体（ハーネスベルト下・首元・脇下の頂点AO aFurOcc を焼き込み）
     const torsoPts = [];
-    const steps = 26;
+    const steps = 28;
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
       const y = -0.52 + t * 1.02;
@@ -953,6 +1379,22 @@
       torsoPts.push(new THREE.Vector2(r, y));
     }
     const torsoGeom = new THREE.LatheGeometry(torsoPts, 36);
+    const tPos = torsoGeom.attributes.position;
+    const torsoOcc = new Float32Array(tPos.count);
+    for (let i = 0; i < tPos.count; i++) {
+      const vx = tPos.getX(i), vy = tPos.getY(i), vz = tPos.getZ(i);
+      const ax = Math.abs(vx);
+      // 肩ストラップ軌道・胸ベルト下・首元・背面バックパック接地部・股下に食い込みAOを付与
+      const strapDist = Math.abs(ax - 0.29);
+      const strapOcc = smoothstep(0.11, 0.0, strapDist) * smoothstep(-0.30, -0.10, vy) * smoothstep(0.45, 0.28, vy);
+      const chestOcc = smoothstep(0.09, 0.0, Math.abs(vy - 0.03)) * smoothstep(0.18, 0.36, vz) * smoothstep(0.36, 0.22, ax);
+      const neckOcc = smoothstep(0.28, 0.44, vy) * 0.55;
+      const backplateOcc = smoothstep(-0.14, -0.34, vz) * smoothstep(0.42, 0.18, Math.hypot(vx, vy - 0.04)) * 0.85;
+      const underOcc = smoothstep(-0.22, -0.48, vy) * 0.55;
+      torsoOcc[i] = clamp(Math.max(strapOcc, chestOcc, neckOcc, backplateOcc, underOcc), 0.0, 1.0);
+    }
+    torsoGeom.setAttribute('aFurOcc', new THREE.BufferAttribute(torsoOcc, 1));
+
     const torsoMesh = new THREE.Mesh(torsoGeom, mats.mat_hamster_fur_gold);
     torsoMesh.scale.set(1.02, 1.0, 0.94);
     torsoMesh.castShadow = true;
@@ -960,6 +1402,16 @@
     bodyTiltPivot.add(torsoMesh);
 
     const bellyGeom = new THREE.SphereGeometry(0.41, 32, 24);
+    const bPos = bellyGeom.attributes.position;
+    const bellyOcc = new Float32Array(bPos.count);
+    for (let i = 0; i < bPos.count; i++) {
+      const vy = bPos.getY(i), vz = bPos.getZ(i);
+      const beltBand = smoothstep(0.09, 0.0, Math.abs(vy - 0.08)) * smoothstep(0.10, 0.28, vz) * 0.85;
+      const bottomShade = smoothstep(-0.10, -0.38, vy) * 0.45;
+      bellyOcc[i] = clamp(Math.max(beltBand, bottomShade), 0.0, 1.0);
+    }
+    bellyGeom.setAttribute('aFurOcc', new THREE.BufferAttribute(bellyOcc, 1));
+
     const bellyMesh = new THREE.Mesh(bellyGeom, mats.mat_hamster_fur_cream);
     bellyMesh.scale.set(0.84, 0.96, 0.55);
     bellyMesh.position.set(0.0, -0.06, 0.24);
@@ -967,17 +1419,42 @@
     bellyMesh.receiveShadow = false;
     bodyTiltPivot.add(bellyMesh);
 
-    // 2. 頭部・頬袋・耳・瞳・鼻（重なり小パーツはシャドウアクネ防止のため receiveShadow = false）
+    // 2. 頭部・頬袋・耳・瞳・専用鼻肌・ヒゲ左右各4本・毛房タフト
     const headGroup = new THREE.Group();
     headGroup.position.set(0.0, 0.50, 0.04);
     bodyTiltPivot.add(headGroup);
 
     const headGeom = new THREE.SphereGeometry(0.40, 36, 28);
+    const hPos = headGeom.attributes.position;
+    const headOcc = new Float32Array(hPos.count);
+    for (let i = 0; i < hPos.count; i++) {
+      const vy = hPos.getY(i);
+      headOcc[i] = smoothstep(-0.12, -0.36, vy) * 0.65;
+    }
+    headGeom.setAttribute('aFurOcc', new THREE.BufferAttribute(headOcc, 1));
+
     const headMesh = new THREE.Mesh(headGeom, mats.mat_hamster_fur_gold);
     headMesh.scale.set(1.06, 0.96, 0.98);
     headMesh.castShadow = true;
     headMesh.receiveShadow = true;
     headGroup.add(headMesh);
+
+    // 頭頂＆頬脇のふわふわ小毛房（シルエットに生き物らしい毛束感を追加）
+    const tuftConeGeom = new THREE.ConeGeometry(0.052, 0.14, 10);
+    tuftConeGeom.translate(0, 0.06, 0);
+    [
+      { x: 0.0, y: 0.36, z: 0.04, rx: -0.35, rz: 0.0, s: 1.0, mat: mats.mat_hamster_fur_gold },
+      { x: -0.05, y: 0.35, z: 0.01, rx: -0.25, rz: 0.38, s: 0.85, mat: mats.mat_hamster_fur_gold },
+      { x: 0.05, y: 0.35, z: 0.01, rx: -0.25, rz: -0.38, s: 0.85, mat: mats.mat_hamster_fur_gold },
+      { x: -0.38, y: -0.06, z: 0.12, rx: 0.1, rz: 1.25, s: 0.92, mat: mats.mat_hamster_fur_cream },
+      { x: 0.38, y: -0.06, z: 0.12, rx: 0.1, rz: -1.25, s: 0.92, mat: mats.mat_hamster_fur_cream }
+    ].forEach(function (tf) {
+      const tm = new THREE.Mesh(tuftConeGeom, tf.mat);
+      tm.position.set(tf.x, tf.y, tf.z);
+      tm.rotation.set(tf.rx, 0, tf.rz);
+      tm.scale.setScalar(tf.s);
+      headGroup.add(tm);
+    });
 
     const cheekGeom = new THREE.SphereGeometry(0.21, 28, 22);
     const leftCheek = new THREE.Mesh(cheekGeom, mats.mat_hamster_fur_cream);
@@ -1011,12 +1488,16 @@
       outerEar.receiveShadow = true;
       earPivot.add(outerEar);
 
-      const innerEar = new THREE.Mesh(new THREE.SphereGeometry(0.095, 20, 16), mats.mat_hamster_fur_cream);
-      innerEar.scale.set(0.95, 1.05, 0.38);
-      innerEar.position.z = 0.035;
-      innerEar.castShadow = true;
+      const innerEar = new THREE.Mesh(new THREE.SphereGeometry(0.095, 20, 16), mats.mat_hamster_nose);
+      innerEar.scale.set(0.92, 1.02, 0.34);
+      innerEar.position.z = 0.036;
       innerEar.receiveShadow = false;
       earPivot.add(innerEar);
+
+      // 耳元のふわふわ内毛タフト
+      const earFluff = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), mats.mat_hamster_fur_cream);
+      earFluff.position.set(-side * 0.03, -0.07, 0.04);
+      earPivot.add(earFluff);
 
       headGroup.add(earPivot);
     });
@@ -1035,12 +1516,31 @@
       headGroup.add(glint);
     });
 
-    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.042, 20, 16), mats.mat_fabric_strap);
+    // 鼻：布ステッチ誤流用を廃止し、専用皮膚質感 mat_hamster_nose を適用
+    const nose = new THREE.Mesh(new THREE.SphereGeometry(0.042, 20, 16), mats.mat_hamster_nose);
     nose.scale.set(1.2, 0.88, 0.9);
     nose.position.set(0.0, -0.015, 0.44);
     nose.castShadow = true;
     nose.receiveShadow = false;
     headGroup.add(nose);
+
+    // 左右各4本の繊細な曲線ヒゲ（TubeGeometry）
+    [-1, 1].forEach(function (side) {
+      for (let w = 0; w < 4; w++) {
+        const yOff = -0.025 - w * 0.018;
+        const zOff = 0.39 - w * 0.012;
+        const span = 0.22 + (w % 2) * 0.045;
+        const droop = -0.015 - w * 0.020;
+        const wCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.11, yOff, zOff),
+          new THREE.Vector3(side * (0.11 + span * 0.55), yOff + 0.012 + droop * 0.35, zOff - 0.02),
+          new THREE.Vector3(side * (0.11 + span), yOff + droop, zOff - 0.065)
+        ]);
+        const whisker = new THREE.Mesh(new THREE.TubeGeometry(wCurve, 8, 0.0038, 6, false), mats.mat_hamster_fur_cream);
+        whisker.receiveShadow = false;
+        headGroup.add(whisker);
+      }
+    });
 
     const smileCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(-0.075, -0.085, 0.42),
@@ -1110,7 +1610,7 @@
     buckle.position.set(0, 0.02, 0.45);
     bodyTiltPivot.add(buckle);
 
-    // 5. ジェットバックパック（木製プレート＋熱焼け鋼ベルノズル＆煤色内壁コーン＋クリアコートガラス燃料タンク＆メニスカス）
+    // 5. ジェットバックパック
     const backpackGroup = new THREE.Group();
     backpackGroup.position.set(0.0, 0.04, -0.44);
     bodyTiltPivot.add(backpackGroup);
@@ -1149,8 +1649,6 @@
       new THREE.Vector2(0.001, 0.42)
     ];
     const jetBodyGeom = new THREE.LatheGeometry(jetPts, 32);
-
-    // 噴射口内壁の暗い煤色コーン（アイドル時にノズル奥を引き締まった暗部にする）
     const sootConeGeom = new THREE.CylinderGeometry(0.095, 0.178, 0.215, 28, 1, true);
 
     function createOneJetThruster(side) {
@@ -1221,7 +1719,6 @@
     liquidMesh.position.y = -0.25;
     tankRoot.add(liquidMesh);
 
-    // 液面の縁が輝くメニスカスリング（TorusGeometry(0.168, 0.012, 10, 28)）
     const meniscusGeom = new THREE.TorusGeometry(0.168, 0.012, 10, 28);
     meniscusGeom.rotateX(Math.PI * 0.5);
     const meniscusMesh = new THREE.Mesh(meniscusGeom, mats.mat_fuel_liquid);
@@ -1280,8 +1777,8 @@
     equippedCrown.visible = false;
     bodyTiltPivot.add(equippedCrown);
 
-    // 7. 足元実寸（1.45 x 1.25）に絞った無彩色ウォーム乗算接触影AOデカール
-    const shadowPlaneGeom = new THREE.PlaneGeometry(1.45, 1.25);
+    // 7. 動的接地影AOデカール
+    const shadowPlaneGeom = new THREE.PlaneGeometry(1.52, 1.32);
     shadowPlaneGeom.rotateX(-Math.PI * 0.5);
     const contactShadow = new THREE.Mesh(shadowPlaneGeom, mats.mat_contact_ao.clone());
     contactShadow.material.name = 'mat_contact_ao';
@@ -1310,38 +1807,136 @@
   }
 
   // ===========================================================================
-  // 各種3Dプロップ・植生・積雲・遠景山岳ジオメトリビルダー群
+  // 複合積雲アーキテクチャ（5種の非対称多パフクラスター、粒径比 1:4.4、aCloudHeight & aCloudEdge 焼き込み）
   // ===========================================================================
-
-  // 彫塑的な積雲塊ジオメトリ（IcosahedronGeometry(1.35, 5) ベース、底面フラット＆上部カリフラワー盛り上がり 3種）
-  function createCumulusCloudGeometries() {
-    const variants = [];
-    for (let v = 0; v < 3; v++) {
-      const seed = 10.5 + v * 17.3;
-      const geom = createWeldedSculptedIcosahedron(1.35, 5, function (x, y, z) {
+  function buildCompositeCloudCluster(puffSpecs, baseFloorY, seedOffset) {
+    const subGeoms = [];
+    for (let i = 0; i < puffSpecs.length; i++) {
+      const sp = puffSpecs[i];
+      const seed = seedOffset + i * 11.7;
+      const detail = sp.r >= 1.46 ? 3 : 2;
+      const g = createWeldedSculptedIcosahedron(sp.r, detail, function (x, y, z) {
         const len = Math.hypot(x, y, z) || 1.0;
         const nx = x / len, ny = y / len, nz = z / len;
-        const billow1 = fbm3D(nx * 2.1 + seed, ny * 2.1, nz * 2.1 - seed, 3);
-        const billow2 = Math.abs(Math.sin(nx * 3.6 + seed) * Math.cos(nz * 3.3 - seed));
-        const crownBoost = smoothstep(-0.15, 0.75, ny);
-        const rScale = 0.88 + crownBoost * (0.28 * billow1 + 0.16 * billow2) + (1.0 - crownBoost) * 0.12 * billow1;
+        const b1 = fbm3D(nx * 2.3 + seed, ny * 2.3, nz * 2.3 - seed, 3);
+        const b2 = 1.0 - Math.abs(2.0 * noise3D(nx * 4.2 - seed, ny * 4.2, nz * 4.2 + seed) - 1.0);
+        const crown = smoothstep(-0.25, 0.72, ny);
+        const rScale = 0.82 + crown * (0.34 * b1 + 0.22 * b2) + (1.0 - crown) * 0.14 * b1;
 
-        let px = x * rScale * (1.12 + 0.08 * Math.sin(v * 2.1));
-        let py = y * rScale;
-        let pz = z * rScale * (1.04 + 0.08 * Math.cos(v * 1.7));
+        let px = x * rScale * (sp.sx || 1.0) + sp.x;
+        let py = y * rScale * (sp.sy || 1.0) + sp.y;
+        let pz = z * rScale * (sp.sz || 1.0) + sp.z;
 
-        // 雲底 (y < -0.25) を滑らかに平らな積雲ベースへ抑える
-        if (py < -0.22) {
-          py = -0.22 + (py + 0.22) * 0.26;
+        // 複合雲底を積雲らしい水平ベースへ滑らかに圧縮
+        if (py < baseFloorY) {
+          py = baseFloorY + (py - baseFloorY) * 0.20;
         }
         return { x: px, y: py, z: pz };
-      }, 0.0);
-      variants.push(geom);
+      }, 0.06);
+      subGeoms.push(g);
     }
-    return variants;
+
+    const merged = mergeGeometries(subGeoms);
+    const pos = merged.attributes.position;
+    let minY = 1e9, maxY = -1e9, maxRad = 0.01;
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+      if (vy < minY) minY = vy;
+      if (vy > maxY) maxY = vy;
+      const r = Math.hypot(vx, vz);
+      if (r > maxRad) maxRad = r;
+    }
+    const spanY = Math.max(0.2, maxY - minY);
+    const heightArr = new Float32Array(pos.count);
+    const edgeArr = new Float32Array(pos.count);
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+      heightArr[i] = clamp((vy - minY) / spanY, 0.0, 1.0);
+      edgeArr[i] = clamp(Math.hypot(vx, vz) / maxRad, 0.0, 1.0);
+    }
+    merged.setAttribute('aCloudHeight', new THREE.BufferAttribute(heightArr, 1));
+    merged.setAttribute('aCloudEdge', new THREE.BufferAttribute(edgeArr, 1));
+    return merged;
   }
 
-  // 平面UV投影円柱（石畳デッキ天板や切り株天面で中心UV歪みをゼロにするヘルパー）
+  function createCumulusCloudGeometries() {
+    // 5種類の非対称複合積雲クラスター（単一球配置を完全廃止、各雲内で最小0.34m〜最大1.52m＝粒径比1:4.47）
+    return [
+      // 0: 扁平層積雲シェルフ（広い暗色雲底＋非対称な低いカリフラワー隆起 10パフ）
+      buildCompositeCloudCluster([
+        { x: -0.95, y: -0.08, z: 0.12, r: 1.05, sx: 1.28, sy: 0.68, sz: 1.08 },
+        { x: 0.85,  y: -0.10, z: -0.08, r: 1.12, sx: 1.32, sy: 0.65, sz: 1.04 },
+        { x: -0.15, y: 0.42,  z: -0.05, r: 1.28, sx: 1.12, sy: 0.88, sz: 1.06 },
+        { x: -1.45, y: 0.18,  z: -0.22, r: 0.78, sx: 1.18, sy: 0.76, sz: 0.96 },
+        { x: 1.52,  y: 0.12,  z: 0.24,  r: 0.72, sx: 1.22, sy: 0.72, sz: 0.94 },
+        { x: 0.58,  y: 0.58,  z: 0.18,  r: 0.92, sx: 1.04, sy: 0.92, sz: 1.02 },
+        { x: -0.82, y: 0.34,  z: 0.58,  r: 0.62, sx: 1.08, sy: 0.80, sz: 0.95 },
+        { x: 2.08,  y: -0.14, z: 0.08,  r: 0.44, sx: 1.30, sy: 0.62, sz: 0.90 },
+        { x: -2.02, y: -0.12, z: 0.15,  r: 0.36, sx: 1.26, sy: 0.60, sz: 0.88 },
+        { x: 0.15,  y: 0.16,  z: -0.78, r: 0.66, sx: 1.10, sy: 0.78, sz: 0.96 }
+      ], -0.44, 11.3),
+
+      // 1: 中規模非対称積雲（左寄りに高く盛り上がる主タレット＋右へ流れる大小脇パフ 11パフ）
+      buildCompositeCloudCluster([
+        { x: -0.72, y: -0.06, z: 0.05,  r: 1.15, sx: 1.24, sy: 0.70, sz: 1.10 },
+        { x: 0.78,  y: -0.10, z: -0.06, r: 1.08, sx: 1.28, sy: 0.66, sz: 1.04 },
+        { x: -0.42, y: 0.76,  z: -0.04, r: 1.44, sx: 1.04, sy: 1.08, sz: 1.02 },
+        { x: 0.46,  y: 0.44,  z: 0.16,  r: 1.02, sx: 1.08, sy: 0.92, sz: 0.98 },
+        { x: -1.38, y: 0.24,  z: 0.22,  r: 0.82, sx: 1.12, sy: 0.82, sz: 0.96 },
+        { x: -0.18, y: 1.28,  z: 0.06,  r: 0.86, sx: 0.96, sy: 1.06, sz: 0.96 },
+        { x: 1.42,  y: 0.14,  z: -0.18, r: 0.68, sx: 1.18, sy: 0.76, sz: 0.92 },
+        { x: 1.94,  y: -0.14, z: 0.10,  r: 0.42, sx: 1.24, sy: 0.64, sz: 0.88 },
+        { x: -1.92, y: -0.16, z: -0.12, r: 0.35, sx: 1.20, sy: 0.60, sz: 0.86 },
+        { x: 0.08,  y: 0.32,  z: 0.78,  r: 0.64, sx: 1.04, sy: 0.84, sz: 0.94 },
+        { x: -0.58, y: 0.48,  z: -0.76, r: 0.58, sx: 1.02, sy: 0.86, sz: 0.96 }
+      ], -0.46, 37.9),
+
+      // 2: 雄大積雲タワー（縦に高くそびえ立つ入道雲カリフラワー柱 12パフ）
+      buildCompositeCloudCluster([
+        { x: -0.68, y: -0.10, z: 0.08,  r: 1.18, sx: 1.25, sy: 0.66, sz: 1.12 },
+        { x: 0.72,  y: -0.12, z: -0.06, r: 1.12, sx: 1.26, sy: 0.64, sz: 1.08 },
+        { x: 0.05,  y: 0.62,  z: 0.0,   r: 1.48, sx: 1.04, sy: 1.08, sz: 1.04 },
+        { x: -0.32, y: 1.46,  z: -0.08, r: 1.26, sx: 0.98, sy: 1.14, sz: 0.98 },
+        { x: 0.24,  y: 2.16,  z: 0.06,  r: 0.96, sx: 0.96, sy: 1.12, sz: 0.96 },
+        { x: -0.08, y: 2.64,  z: -0.02, r: 0.66, sx: 0.94, sy: 1.05, sz: 0.94 },
+        { x: 0.84,  y: 1.12,  z: 0.22,  r: 0.82, sx: 1.02, sy: 0.96, sz: 0.96 },
+        { x: -0.96, y: 0.88,  z: 0.28,  r: 0.78, sx: 1.04, sy: 0.92, sz: 0.96 },
+        { x: 1.46,  y: 0.16,  z: -0.16, r: 0.62, sx: 1.16, sy: 0.72, sz: 0.92 },
+        { x: -1.52, y: 0.10,  z: -0.20, r: 0.54, sx: 1.18, sy: 0.70, sz: 0.90 },
+        { x: 0.18,  y: 0.94,  z: -0.78, r: 0.68, sx: 1.0,  sy: 0.92, sz: 0.94 },
+        { x: 1.96,  y: -0.18, z: 0.12,  r: 0.36, sx: 1.25, sy: 0.58, sz: 0.88 }
+      ], -0.48, 71.5),
+
+      // 3: かなとこ積乱雲マッシフ（重厚な暗色雲底＋巨大な縦柱＋上空で横に張り出すかなとこ頂 13パフ）
+      buildCompositeCloudCluster([
+        { x: -0.92, y: -0.12, z: 0.06,  r: 1.24, sx: 1.32, sy: 0.64, sz: 1.14 },
+        { x: 0.88,  y: -0.12, z: -0.08, r: 1.22, sx: 1.30, sy: 0.64, sz: 1.10 },
+        { x: -0.10, y: 0.68,  z: 0.04,  r: 1.52, sx: 1.08, sy: 1.10, sz: 1.06 },
+        { x: 0.22,  y: 1.58,  z: -0.06, r: 1.36, sx: 1.04, sy: 1.15, sz: 1.02 },
+        { x: -0.18, y: 2.38,  z: 0.04,  r: 1.22, sx: 1.26, sy: 0.96, sz: 1.08 },
+        { x: 0.76,  y: 2.62,  z: 0.10,  r: 0.94, sx: 1.44, sy: 0.76, sz: 1.06 },
+        { x: 1.54,  y: 2.54,  z: 0.04,  r: 0.58, sx: 1.52, sy: 0.58, sz: 0.96 },
+        { x: -1.04, y: 1.22,  z: 0.24,  r: 0.84, sx: 1.04, sy: 0.94, sz: 0.98 },
+        { x: 1.02,  y: 0.96,  z: -0.22, r: 0.82, sx: 1.06, sy: 0.92, sz: 0.96 },
+        { x: -1.72, y: 0.08,  z: -0.14, r: 0.58, sx: 1.22, sy: 0.68, sz: 0.92 },
+        { x: 1.76,  y: 0.06,  z: 0.18,  r: 0.52, sx: 1.24, sy: 0.66, sz: 0.90 },
+        { x: 0.06,  y: 1.18,  z: 0.86,  r: 0.72, sx: 1.02, sy: 0.92, sz: 0.94 },
+        { x: -2.20, y: -0.18, z: 0.10,  r: 0.34, sx: 1.30, sy: 0.56, sz: 0.86 }
+      ], -0.50, 109.1),
+
+      // 4: ちぎれ飛雲・薄靄ウィスプ（主雲の周囲に漂い輪郭の硬さを崩す小型非対称6パフ）
+      buildCompositeCloudCluster([
+        { x: -0.45, y: 0.02,  z: 0.04,  r: 0.68, sx: 1.38, sy: 0.64, sz: 0.98 },
+        { x: 0.38,  y: 0.14,  z: -0.06, r: 0.76, sx: 1.28, sy: 0.74, sz: 0.96 },
+        { x: 0.98,  y: -0.06, z: 0.08,  r: 0.44, sx: 1.42, sy: 0.58, sz: 0.88 },
+        { x: -1.04, y: -0.08, z: -0.08, r: 0.34, sx: 1.46, sy: 0.54, sz: 0.84 },
+        { x: -0.06, y: 0.38,  z: 0.14,  r: 0.52, sx: 1.14, sy: 0.80, sz: 0.92 },
+        { x: 0.18,  y: 0.04,  z: -0.44, r: 0.38, sx: 1.20, sy: 0.62, sz: 0.88 }
+      ], -0.30, 149.7)
+    ];
+  }
+
+  // 平面UV投影円柱ヘルパー
   function createPlanarTopCylinderGeometry(radiusTop, radiusBot, height, radialSegs, uvScale) {
     const geom = new THREE.CylinderGeometry(radiusTop, radiusBot, height, radialSegs, 1);
     const pos = geom.attributes.position;
@@ -1356,78 +1951,242 @@
     return geom;
   }
 
-  // 複合3D発進デッキ（平面UV石畳天板 y=0.36 ＋ 面取り縁石16個 ＋ 加工木枠＆真鍮係留ボラード4基 ＋ 中央8芒星コンパス象嵌 ＋ 2段階段）
+  // 中央が高く左右斜面が光を拾うダイヤ断面（屋根型プリズム）コンパス方位針ジオメトリ
+  function createDiamondCompassRayGeometry(rInner, rMid, rOuter, halfWidth, ridgeHeight) {
+    // 6頂点：tail(0,0,rInner), left(-hw,0,rMid), right(hw,0,rMid), tip(0,0,rOuter), spineA(0,h,rInner+0.12), spineB(0,h,rMid*1.02)
+    const pTail = [0.0, 0.0, rInner];
+    const pLeft = [-halfWidth, 0.0, rMid];
+    const pRight = [halfWidth, 0.0, rMid];
+    const pTip = [0.0, 0.0, rOuter];
+    const pCrown = [0.0, ridgeHeight, rMid];
+
+    const tris = [
+      // 左斜面（太陽と反対または順光で明確な明暗コントラストを作るフラット法線面）
+      pTail, pCrown, pLeft,
+      pLeft, pCrown, pTip,
+      // 右斜面
+      pTail, pRight, pCrown,
+      pRight, pTip, pCrown
+    ];
+
+    const pos = new Float32Array(tris.length * 3);
+    const uvs = new Float32Array(tris.length * 2);
+    for (let i = 0; i < tris.length; i++) {
+      const v = tris[i];
+      pos[i * 3] = v[0];
+      pos[i * 3 + 1] = v[1];
+      pos[i * 3 + 2] = v[2];
+      uvs[i * 2] = v[0] * 0.5 + 0.5;
+      uvs[i * 2 + 1] = (v[2] - rInner) / Math.max(0.1, rOuter - rInner);
+    }
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geom.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    geom.computeVertexNormals();
+    return geom;
+  }
+
+  // ===========================================================================
+  // 立体レリーフ敷石42個＋濃紺黒玄武岩＆ダイヤ稜線8芒星コンパス象嵌の発進デッキ
+  // ===========================================================================
   function buildLaunchpadDeck(mats) {
     const g = new THREE.Group();
 
-    // 1. 平面UV投影の石畳デッキ天板（半径 2.86m, 上面 y = 0.36m）
-    const slabGeom = createPlanarTopCylinderGeometry(2.86, 2.98, 0.42, 48, 0.22);
-    slabGeom.translate(0, 0.15, 0); // 上面 = 0.15 + 0.21 = 0.36m
-    const slabMesh = new THREE.Mesh(slabGeom, mats.mat_stone_masonry);
-    slabMesh.receiveShadow = true;
-    slabMesh.castShadow = true;
-    g.add(slabMesh);
+    // 1. 暗いモルタル目地床盤（上面 y = 0.346m, 色 #1c1b19 相当の深暗玄武岩モルタル）
+    const mortarBedGeom = new THREE.CylinderGeometry(2.87, 2.99, 0.40, 56, 1);
+    mortarBedGeom.translate(0, 0.146, 0); // 上面 = 0.346m
+    const mortarBed = new THREE.Mesh(mortarBedGeom, mats.mat_basalt_inlay);
+    mortarBed.receiveShadow = true;
+    mortarBed.castShadow = true;
+    g.add(mortarBed);
 
-    // 2. 面取り縁石リング16個（r = 2.82..3.34m、微細な高さ差と個体色差付き）
-    const rIn = 2.80, rOut = 3.33;
-    const halfSpan = (Math.PI / 16) * 0.93;
-    const curbShape = new THREE.Shape();
-    const arcSteps = 6;
-    for (let s = 0; s <= arcSteps; s++) {
-      const a = -halfSpan + (s / arcSteps) * halfSpan * 2.0;
-      const x = Math.cos(a) * rOut;
-      const y = Math.sin(a) * rOut;
-      if (s === 0) curbShape.moveTo(x, y);
-      else curbShape.lineTo(x, y);
-    }
-    for (let s = arcSteps; s >= 0; s--) {
-      const a = -halfSpan + (s / arcSteps) * halfSpan * 2.0;
-      curbShape.lineTo(Math.cos(a) * rIn, Math.sin(a) * rIn);
-    }
-    curbShape.closePath();
-
-    const curbGeom = new THREE.ExtrudeGeometry(curbShape, {
-      depth: 0.38,
-      bevelEnabled: true,
-      bevelThickness: 0.026,
-      bevelSize: 0.024,
-      bevelSegments: 3
+    // 2. 4種類の天然石色バリエーションマテリアル（暖色砂岩・青灰スレート・風化暗灰・明るい石灰岩）
+    const stoneTints = [
+      new THREE.Color(0xd2bda0), // 暖色砂岩
+      new THREE.Color(0x90a0b4), // 青灰スレート
+      new THREE.Color(0x807d76), // 風化暗灰石
+      new THREE.Color(0xe0d8c8)  // 明るい石灰岩
+    ];
+    const flagstoneVariantMats = stoneTints.map(function (col) {
+      const m = mats.mat_launchpad_flagstone.clone();
+      m.name = 'mat_launchpad_flagstone';
+      m.color.copy(col);
+      return m;
     });
-    curbGeom.rotateX(Math.PI * 0.5); // 上面が y ≈ 0.026 から下へ伸びる向きに調整
-    // UVスケール適正化
-    const cUv = curbGeom.attributes.uv;
-    for (let i = 0; i < cUv.count; i++) {
-      cUv.setXY(i, cUv.getX(i) * 0.28, cUv.getY(i) * 0.28);
+    const bucketGeoms = [[], [], [], []];
+
+    // 不定形面取り3D石ブロックを生成し、ワールド平面UV (1024x1024) と微細段差・傾きを付与するヘルパー
+    function addIrregular3DStoneBlock(rInBase, rOutBase, a0, a1, seedIdx, forceBucket) {
+      const span = a1 - a0;
+      const gapAng = 0.011 + hash1(seedIdx * 3.7) * 0.013; // 不均一な縦目地隙間 (2.2〜5.0cm)
+      const sa0 = a0 + gapAng;
+      const sa1 = a1 - gapAng;
+      if (sa1 <= sa0 + 0.02) return;
+
+      const rGapIn = 0.012 + hash1(seedIdx * 5.3) * 0.014;
+      const rGapOut = 0.012 + hash1(seedIdx * 7.1) * 0.014;
+      const rIn = rInBase + rGapIn;
+      const rOut = rOutBase - rGapOut;
+
+      // 角の欠け（チッピング）を含む非対称ポリゴン輪郭
+      const sh = new THREE.Shape();
+      const segs = span > 0.42 ? 5 : 4;
+      for (let s = 0; s <= segs; s++) {
+        const t = s / segs;
+        const a = lerp(sa0, sa1, t);
+        const chipR = (s === 0 || s === segs)
+          ? -0.018 * hash1(seedIdx * 11.1 + s)
+          : (hash1(seedIdx * 13.7 + s) - 0.5) * 0.026;
+        const rr = rOut + chipR;
+        const px = Math.cos(a) * rr;
+        const py = Math.sin(a) * rr;
+        if (s === 0) sh.moveTo(px, py);
+        else sh.lineTo(px, py);
+      }
+      for (let s = segs; s >= 0; s--) {
+        const t = s / segs;
+        const a = lerp(sa0, sa1, t);
+        const chipR = (s === 0 || s === segs)
+          ? 0.018 * hash1(seedIdx * 17.3 + s)
+          : (hash1(seedIdx * 19.9 + s) - 0.5) * 0.024;
+        const rr = rIn + chipR;
+        sh.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      sh.closePath();
+
+      const blockDepth = 0.048;
+      const eg = new THREE.ExtrudeGeometry(sh, {
+        depth: blockDepth,
+        bevelEnabled: true,
+        bevelThickness: 0.009,
+        bevelSize: 0.011,
+        bevelSegments: 2
+      });
+      eg.rotateX(Math.PI * 0.5); // 上面が y ≈ +0.009、底面が y ≈ -0.057
+
+      const midA = (sa0 + sa1) * 0.5;
+      const midR = (rIn + rOut) * 0.5;
+      const cx = Math.cos(midA) * midR;
+      const cz = Math.sin(midA) * midR;
+      const topY = 0.355 + hash1(seedIdx * 23.3) * 0.012; // y = 0.355..0.367m の微細段差
+      const tiltX = (hash1(seedIdx * 29.1) - 0.5) * 0.026; // ±0.013 rad
+      const tiltZ = (hash1(seedIdx * 31.7) - 0.5) * 0.026;
+
+      eg.translate(-cx, 0, -cz);
+      eg.rotateX(tiltX);
+      eg.rotateZ(tiltZ);
+      eg.translate(cx, topY - 0.009, cz);
+
+      // 平面UV投影（1024x1024 launchpadFlagstone 全域にマッピング）
+      const pAttr = eg.attributes.position;
+      const uvAttr = eg.attributes.uv;
+      for (let i = 0; i < pAttr.count; i++) {
+        const wx = pAttr.getX(i);
+        const wz = pAttr.getZ(i);
+        uvAttr.setXY(i, clamp(wx / 5.9 + 0.5, 0.01, 0.99), clamp(wz / 5.9 + 0.5, 0.01, 0.99));
+      }
+
+      const bIdx = typeof forceBucket === 'number' ? forceBucket : ((seedIdx + Math.floor(hash1(seedIdx * 41.3) * 4)) % 4);
+      bucketGeoms[bIdx].push(eg);
     }
 
-    const curbInst = new THREE.InstancedMesh(curbGeom, mats.mat_stone_masonry, 16);
-    curbInst.castShadow = true;
-    curbInst.receiveShadow = true;
-    const dummy = new THREE.Object3D();
-    const cColor = new THREE.Color();
+    // 不均一角度分割配列を作るヘルパー（大石・中石・小楔石のサイズ差を生む）
+    function buildIrregularAngles(count, seedBase) {
+      const weights = [];
+      let sum = 0.0;
+      for (let i = 0; i < count; i++) {
+        // 0.42（小楔石）〜 1.68（大判敷石）の4倍幅差
+        const w = 0.42 + Math.pow(hash1(seedBase + i * 7.7), 1.15) * 1.26;
+        weights.push(w);
+        sum += w;
+      }
+      const angles = [0.0];
+      let acc = 0.0;
+      for (let i = 0; i < count; i++) {
+        acc += (weights[i] / sum) * Math.PI * 2.0;
+        angles.push(acc);
+      }
+      return angles;
+    }
+
+    // 内周リング (r = 1.96..2.26m, 13個)、中層リング (r = 2.26..2.57m, 14個)、外周リング (r = 2.57..2.85m, 15個) ＝ 計42個の3D敷石！
+    const ringConfigs = [
+      { r0: 1.96, r1: 2.26, count: 13, seed: 105.0, rotOff: 0.14 },
+      { r0: 2.26, r1: 2.57, count: 14, seed: 215.0, rotOff: 0.41 },
+      { r0: 2.57, r1: 2.85, count: 15, seed: 325.0, rotOff: 0.05 }
+    ];
+    let globalStoneSeed = 1;
+    ringConfigs.forEach(function (rc) {
+      const angs = buildIrregularAngles(rc.count, rc.seed);
+      for (let i = 0; i < rc.count; i++) {
+        const rJitter0 = (hash1(globalStoneSeed * 9.1) - 0.5) * 0.032;
+        const rJitter1 = (hash1(globalStoneSeed * 12.7) - 0.5) * 0.032;
+        addIrregular3DStoneBlock(
+          rc.r0 + rJitter0,
+          rc.r1 + rJitter1,
+          angs[i] + rc.rotOff,
+          angs[i + 1] + rc.rotOff,
+          globalStoneSeed++
+        );
+      }
+    });
+
+    // 外周の面取り大判縁石リング16個（r = 2.83..3.34m、幅と高さ・色味が不揃いな立体縁石）
+    const curbAngles = buildIrregularAngles(16, 445.0);
     for (let i = 0; i < 16; i++) {
-      const ang = (i / 16) * Math.PI * 2.0;
-      const topY = 0.345 + (hash1(i * 7.3) * 0.036); // y = 0.345..0.381m
-      dummy.position.set(0, topY, 0);
-      dummy.rotation.set(0, ang, 0);
-      dummy.scale.set(1, 1, 1);
-      dummy.updateMatrix();
-      curbInst.setMatrixAt(i, dummy.matrix);
+      const cSeed = 80 + i;
+      const ca0 = curbAngles[i] + 0.012;
+      const ca1 = curbAngles[i + 1] - 0.012;
+      const sh = new THREE.Shape();
+      const segs = 5;
+      const rOutC = 3.31 + (hash1(cSeed * 5.1) - 0.5) * 0.05;
+      const rInC = 2.83 + (hash1(cSeed * 8.3) - 0.5) * 0.03;
+      for (let s = 0; s <= segs; s++) {
+        const a = lerp(ca0, ca1, s / segs);
+        const px = Math.cos(a) * rOutC;
+        const py = Math.sin(a) * rOutC;
+        if (s === 0) sh.moveTo(px, py);
+        else sh.lineTo(px, py);
+      }
+      for (let s = segs; s >= 0; s--) {
+        const a = lerp(ca0, ca1, s / segs);
+        sh.lineTo(Math.cos(a) * rInC, Math.sin(a) * rInC);
+      }
+      sh.closePath();
 
-      const tone = 0.86 + hash1(i * 13.1) * 0.24;
-      cColor.setRGB(tone * 1.03, tone, tone * 0.96);
-      curbInst.setColorAt(i, cColor);
+      const cg = new THREE.ExtrudeGeometry(sh, {
+        depth: 0.38,
+        bevelEnabled: true,
+        bevelThickness: 0.024,
+        bevelSize: 0.022,
+        bevelSegments: 3
+      });
+      cg.rotateX(Math.PI * 0.5);
+      const topY = 0.348 + hash1(cSeed * 14.7) * 0.036; // y = 0.348..0.384m
+      cg.translate(0, topY, 0);
+
+      const pA = cg.attributes.position;
+      const uA = cg.attributes.uv;
+      for (let k = 0; k < pA.count; k++) {
+        uA.setXY(k, clamp(pA.getX(k) / 6.9 + 0.5, 0.01, 0.99), clamp(pA.getZ(k) / 6.9 + 0.5, 0.01, 0.99));
+      }
+      bucketGeoms[i % 4].push(cg);
     }
-    curbInst.instanceMatrix.needsUpdate = true;
-    curbInst.instanceColor.needsUpdate = true;
-    g.add(curbInst);
 
-    // 3. 加工木材の外周土留めリング（r = 3.41m）と真鍮係留ボラード4基（45°, 135°, 225°, 315°）
-    const timberRingGeom = new THREE.TorusGeometry(3.40, 0.13, 14, 48);
+    for (let b = 0; b < 4; b++) {
+      if (bucketGeoms[b].length === 0) continue;
+      const mesh = new THREE.Mesh(mergeGeometries(bucketGeoms[b]), flagstoneVariantMats[b]);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      g.add(mesh);
+    }
+
+    // 3. 加工木材の外周土留めリング（r = 3.40m）と真鍮係留ボラード4基
+    const timberRingGeom = new THREE.TorusGeometry(3.40, 0.135, 16, 56);
     timberRingGeom.rotateX(Math.PI * 0.5);
     const timberRing = new THREE.Mesh(timberRingGeom, mats.mat_wood_frame);
-    timberRing.position.y = 0.17;
-    timberRing.scale.set(1.0, 1.0, 1.55); // Torus回転後の縦断面厚み
+    timberRing.position.y = 0.175;
+    timberRing.scale.set(1.0, 1.0, 1.58);
     timberRing.castShadow = true;
     timberRing.receiveShadow = true;
     g.add(timberRing);
@@ -1464,68 +2223,85 @@
       mooringRing.castShadow = true;
       bollard.add(mooringRing);
 
+      // ボラード根元の個別接触影AO
+      const bAo = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), mats.mat_contact_ao);
+      bAo.rotation.x = -Math.PI * 0.5;
+      bAo.position.y = 0.022;
+      bollard.add(bAo);
+
       g.add(bollard);
     }
 
-    // 4. 中央の幾何学8芒星コンパス象嵌メダリオン（文字・記号ゼロ、純幾何学真鍮＆石象嵌 y = 0.362m）
+    // 4. 中央8芒星コンパス象嵌メダリオン（濃紺黒玄武岩インレイ基盤 y=0.358m ＋ 厚み22mmダイヤ稜線真鍮/象牙石灰岩）
+    const basaltDiscGeom = new THREE.CylinderGeometry(1.96, 1.98, 0.036, 64);
+    basaltDiscGeom.translate(0, 0.340, 0); // 上面 y = 0.358m
+    const basaltDisc = new THREE.Mesh(basaltDiscGeom, mats.mat_basalt_inlay);
+    basaltDisc.receiveShadow = true;
+    g.add(basaltDisc);
+
     const medallion = new THREE.Group();
-    medallion.position.y = 0.361;
+    medallion.position.y = 0.358;
     g.add(medallion);
 
-    [1.92, 1.18, 0.44].forEach(function (rad, idx) {
+    // 立体真鍮リング3重（外輪 r=1.94m 管径48mm/高さ18mm、中輪 r=1.18m、内輪 r=0.46m）
+    [
+      { r: 1.94, tube: 0.026, sy: 0.72 },
+      { r: 1.18, tube: 0.022, sy: 0.68 },
+      { r: 0.46, tube: 0.024, sy: 0.75 }
+    ].forEach(function (cfg) {
       const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(rad, idx === 0 ? 0.032 : 0.024, 10, 48),
+        new THREE.TorusGeometry(cfg.r, cfg.tube, 14, 56),
         mats.mat_metal_brass
       );
       ring.rotation.x = Math.PI * 0.5;
-      ring.scale.z = 0.25;
+      ring.scale.z = cfg.sy; // 回転後のY方向断面高 = 約18mm
+      ring.castShadow = true;
       ring.receiveShadow = true;
       medallion.add(ring);
     });
 
-    const rayShapeLong = new THREE.Shape();
-    rayShapeLong.moveTo(0.0, 0.46);
-    rayShapeLong.lineTo(0.17, 1.02);
-    rayShapeLong.lineTo(0.0, 1.84);
-    rayShapeLong.lineTo(-0.17, 1.02);
-    rayShapeLong.closePath();
-    const rayGeomLong = new THREE.ExtrudeGeometry(rayShapeLong, {
-      depth: 0.010,
-      bevelEnabled: true,
-      bevelThickness: 0.004,
-      bevelSize: 0.006,
-      bevelSegments: 2
-    });
-    rayGeomLong.rotateX(-Math.PI * 0.5);
+    // 外周の純幾何学トライアングル目盛り16個（文字・数字ゼロ、暗い玄武岩上で輝く象牙＆真鍮チップ）
+    const tickGeom = createDiamondCompassRayGeometry(1.70, 1.77, 1.88, 0.058, 0.014);
+    for (let t = 0; t < 16; t++) {
+      if (t % 2 === 0) continue; // 主副方位の間8箇所＋サブ目盛り
+      const ta = (t / 16) * Math.PI * 2.0;
+      const tick = new THREE.Mesh(tickGeom, mats.mat_ivory_limestone);
+      tick.rotation.y = ta;
+      tick.castShadow = true;
+      tick.receiveShadow = true;
+      medallion.add(tick);
+    }
 
-    const rayShapeShort = new THREE.Shape();
-    rayShapeShort.moveTo(0.0, 0.46);
-    rayShapeShort.lineTo(0.13, 0.86);
-    rayShapeShort.lineTo(0.0, 1.38);
-    rayShapeShort.lineTo(-0.13, 0.86);
-    rayShapeShort.closePath();
-    const rayGeomShort = new THREE.ExtrudeGeometry(rayShapeShort, {
-      depth: 0.008,
-      bevelEnabled: true,
-      bevelThickness: 0.004,
-      bevelSize: 0.005,
-      bevelSegments: 2
-    });
-    rayGeomShort.rotateX(-Math.PI * 0.5);
+    // 主方位4本（研磨真鍮 #e8b84b, 厚み22mmダイヤ稜線 y=0.358..0.380m）＋ 副方位4本（象牙石灰岩 #dfd6c2, 厚み19mm）
+    const cardinalRayGeom = createDiamondCompassRayGeometry(0.45, 1.02, 1.88, 0.195, 0.022);
+    const intercardinalRayGeom = createDiamondCompassRayGeometry(0.45, 0.88, 1.46, 0.150, 0.019);
 
     for (let r = 0; r < 8; r++) {
       const ra = (r / 8) * Math.PI * 2.0;
       const isCardinal = r % 2 === 0;
       const rayMesh = new THREE.Mesh(
-        isCardinal ? rayGeomLong : rayGeomShort,
-        isCardinal ? mats.mat_metal_brass : mats.mat_wood_frame
+        isCardinal ? cardinalRayGeom : intercardinalRayGeom,
+        isCardinal ? mats.mat_metal_brass : mats.mat_ivory_limestone
       );
       rayMesh.rotation.y = ra;
+      rayMesh.castShadow = true;
       rayMesh.receiveShadow = true;
       medallion.add(rayMesh);
     }
 
-    // 5. 正面右斜め（小道接続側）の2段石＆木枠ステップ階段（y = 0.12m, 0.24m）
+    // 中央ハブの象牙リング＆真鍮ドームボス
+    const centerIvoryDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.43, 0.012, 32), mats.mat_ivory_limestone);
+    centerIvoryDisc.position.y = 0.006;
+    centerIvoryDisc.receiveShadow = true;
+    medallion.add(centerIvoryDisc);
+
+    const centerBrassBoss = new THREE.Mesh(new THREE.SphereGeometry(0.18, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), mats.mat_metal_brass);
+    centerBrassBoss.scale.set(1.0, 0.16, 1.0);
+    centerBrassBoss.position.y = 0.010;
+    centerBrassBoss.receiveShadow = true;
+    medallion.add(centerBrassBoss);
+
+    // 5. 正面右斜め（小道接続側）の2段石＆木枠ステップ階段＋階段下の濃い接地AO
     const stairGroup = new THREE.Group();
     stairGroup.rotation.y = -0.22;
     g.add(stairGroup);
@@ -1573,7 +2349,13 @@
       stairGroup.add(railBeam);
     });
 
-    const launchpadAO = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 8.8), mats.mat_contact_ao);
+    const stairAO = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.2), mats.mat_contact_ao);
+    stairAO.rotation.x = -Math.PI * 0.5;
+    stairAO.position.set(3.75, 0.024, 0.0);
+    stairGroup.add(stairAO);
+
+    // 6. 新設リングAO（9.2x9.2m => r_norm 0.68..0.80 = r_world 3.13..3.68m の木枠外周直下に最暗部 rgb(16,18,16) クレバス影！）
+    const launchpadAO = new THREE.Mesh(new THREE.PlaneGeometry(9.2, 9.2), mats.mat_ring_ao);
     launchpadAO.rotation.x = -Math.PI * 0.5;
     launchpadAO.position.y = 0.025;
     g.add(launchpadAO);
@@ -1581,9 +2363,8 @@
     return g;
   }
 
-  // 3パーツ野花ジオメトリ（曲がり茎＋根元双葉 / 外向きに開いた6枚丸花弁 / 黄金花芯ドーム）
+  // 3パーツ野花ジオメトリ
   function createWildflowerGeometries() {
-    // (1) 曲がり茎＋根元の双葉
     const stemCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(0.0, 0.0, 0.0),
       new THREE.Vector3(0.018, 0.11, 0.008),
@@ -1611,7 +2392,6 @@
 
     const stemAndLeavesGeom = mergeGeometries([stemGeom, leaf1, leaf2]);
 
-    // (2) 外へ68〜76度開いた6枚の丸みある独立花弁からなる花冠ジオメトリ
     const petalShape = new THREE.Shape();
     petalShape.moveTo(0.0, 0.018);
     petalShape.bezierCurveTo(0.052, 0.042, 0.064, 0.135, 0.0, 0.168);
@@ -1624,12 +2404,10 @@
       bevelSegments: 1,
       curveSegments: 6
     });
-    // 花弁UVを [0,1] 中心放射に正規化
     const pPos = onePetalBase.attributes.position;
     const pUv = onePetalBase.attributes.uv;
     for (let i = 0; i < pPos.count; i++) {
       const px = pPos.getX(i), py = pPos.getY(i);
-      // わずかなスプーン状のカールを与える
       pPos.setZ(i, pPos.getZ(i) + Math.pow(py / 0.17, 2.0) * 0.022);
       pUv.setXY(i, 0.5 + px * 3.2, 0.5 + py * 2.6);
     }
@@ -1638,14 +2416,13 @@
     const petalParts = [];
     for (let k = 0; k < 6; k++) {
       const pg = onePetalBase.clone();
-      pg.rotateX(1.24 + (k % 2) * 0.07); // 外向き約71〜75度展開
+      pg.rotateX(1.24 + (k % 2) * 0.07);
       pg.rotateY((k / 6) * Math.PI * 2.0);
       pg.translate(0.0, 0.312, 0.022);
       petalParts.push(pg);
     }
     const corollaGeom = mergeGeometries(petalParts);
 
-    // (3) ぷっくりした黄金花芯ドーム
     const centerGeom = new THREE.SphereGeometry(0.050, 14, 10);
     centerGeom.scale(1.0, 0.66, 1.0);
     centerGeom.translate(0.0, 0.320, 0.022);
@@ -1657,7 +2434,7 @@
     };
   }
 
-  // 5枚の曲面草葉を束ねた立体草タフトジオメトリ（根元 UV.y=0 暗緑 〜 葉先 UV.y=1 明緑）
+  // 5枚束の立体草タフトジオメトリ
   function createGrassTuftGeometry() {
     const blades = [];
     for (let b = 0; b < 5; b++) {
@@ -1681,7 +2458,6 @@
         const ca = Math.cos(azimuth), sa = Math.sin(azimuth);
         const tx = -sa, tz = ca;
 
-        // 左右エッジ＋わずかなV字断面で立体的な陰影を作る
         const lx = ca * forward - tx * w;
         const lz = sa * forward - tz * w;
         const rx = ca * forward + tx * w;
@@ -1709,15 +2485,55 @@
     return mergeGeometries(blades);
   }
 
-  // 水辺のガマ（Cattail：細長い剣葉＋茎 と 茶色のガマの穂）
+  // 前景フレーミング用の大振りシダ・ススキ葉束ジオメトリ（7枚の大きく反り返る剣葉）
+  function createForegroundFernGeometry() {
+    const fronds = [];
+    for (let f = 0; f < 7; f++) {
+      const azimuth = (f / 7) * Math.PI * 2.0 + (f % 2) * 0.22;
+      const h = 0.72 + (f % 3) * 0.22;
+      const wBase = 0.085 + (f % 2) * 0.025;
+      const bend = 0.42 + (f % 3) * 0.16;
+      const segs = 7;
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+
+      for (let s = 0; s <= segs; s++) {
+        const t = s / segs;
+        const widthCurve = Math.sin(Math.min(1.0, t * 0.85 + 0.15) * Math.PI) * (1.0 - t * 0.35);
+        const w = Math.max(0.006, wBase * widthCurve);
+        const forward = 0.05 + Math.pow(t, 1.55) * bend;
+        const y = t * h * (1.0 - 0.24 * t * t);
+
+        const ca = Math.cos(azimuth), sa = Math.sin(azimuth);
+        const tx = -sa, tz = ca;
+
+        positions.push(ca * forward - tx * w, y, sa * forward - tz * w);
+        positions.push(ca * forward + tx * w, y, sa * forward + tz * w);
+        uvs.push(0.10, 0.04 + t * 0.92, 0.90, 0.04 + t * 0.92);
+
+        if (s < segs) {
+          const bi = s * 2;
+          indices.push(bi, bi + 1, bi + 2, bi + 1, bi + 3, bi + 2);
+        }
+      }
+      const fg = new THREE.BufferGeometry();
+      fg.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      fg.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      fg.setIndex(indices);
+      fg.computeVertexNormals();
+      fronds.push(fg);
+    }
+    return mergeGeometries(fronds);
+  }
+
+  // 水辺のガマ
   function createCattailGeometries() {
     const leafParts = [];
-    // 中央茎
     const stalk = new THREE.CylinderGeometry(0.016, 0.024, 1.28, 8);
     stalk.translate(0, 0.64, 0);
     leafParts.push(stalk);
 
-    // 4枚の反り返る細長い水草葉
     for (let k = 0; k < 4; k++) {
       const ang = (k / 4) * Math.PI * 2.0 + 0.3;
       const lh = 0.88 + (k % 2) * 0.24;
@@ -1746,7 +2562,6 @@
       leafParts.push(lg);
     }
 
-    // ガマの茶色い丸穂（LatheGeometry でカプセル＋先端穂先を一体成形）
     const headPts = [
       new THREE.Vector2(0.002, 0.92),
       new THREE.Vector2(0.048, 0.95),
@@ -1762,164 +2577,390 @@
     };
   }
 
-  // 3樹種ジオメトリ（①枝分かれ5房広葉樹、②4段スカラップ針葉樹、③3房低木ブッシュ）
-  function createTreeGeometries() {
-    // 樹種① 枝分かれ広葉樹：根張りから途中で3本の枝に分かれる幹＋5つの高分割変位アイコサヘドロン樹冠
-    const trunkCurveMain = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.0, 0.0, 0.0),
-      new THREE.Vector3(0.05, 1.1, 0.02),
-      new THREE.Vector3(-0.04, 2.2, -0.03),
-      new THREE.Vector3(0.02, 3.0, 0.0)
-    ]);
-    const mainTrunk = new THREE.CylinderGeometry(0.24, 0.56, 2.45, 14, 4);
-    const mtPos = mainTrunk.attributes.position;
-    for (let i = 0; i < mtPos.count; i++) {
-      const px = mtPos.getX(i), py = mtPos.getY(i) + 1.225, pz = mtPos.getZ(i);
-      const ang = Math.atan2(pz, px);
-      const flare = Math.max(0.0, 1.0 - py / 0.85);
-      const buttress = 1.0 + 0.24 * flare * flare * Math.sin(ang * 5.0 + 0.7);
-      const sway = Math.sin(py * 1.1) * 0.07;
-      mtPos.setXYZ(i, px * buttress + sway, py, pz * buttress);
-    }
-    mainTrunk.computeVertexNormals();
+  // ===========================================================================
+  // 樹木の脱・緑玉造形（広葉樹3アーキタイプ × 14〜18凹凸房 ＋ 外縁葉房カード28〜40枚、6段非対称針葉樹、8房低木）
+  // ===========================================================================
+  function buildSculptedCanopyLobesAndCards(lobeList, crownCenter, minCrownY, maxCrownY, cardCount, seedBase) {
+    const lobeGeoms = [];
+    const spanY = Math.max(0.5, maxCrownY - minCrownY);
 
-    const branchSpecs = [
-      [new THREE.Vector3(0.04, 2.05, 0.0), new THREE.Vector3(0.55, 2.68, 0.26), new THREE.Vector3(0.95, 3.25, 0.42)],
-      [new THREE.Vector3(-0.03, 2.15, -0.02), new THREE.Vector3(-0.58, 2.75, 0.18), new THREE.Vector3(-0.96, 3.30, 0.30)],
-      [new THREE.Vector3(0.0, 2.22, -0.04), new THREE.Vector3(0.12, 2.85, -0.52), new THREE.Vector3(0.20, 3.42, -0.88)]
-    ];
-    const trunkParts = [mainTrunk];
-    for (let b = 0; b < branchSpecs.length; b++) {
-      const bc = new THREE.CatmullRomCurve3(branchSpecs[b]);
-      trunkParts.push(new THREE.TubeGeometry(bc, 10, 0.145, 9, false));
-    }
-    const broadleafTrunkGeom = mergeGeometries(trunkParts);
-
-    const lobeConfigs = [
-      { x: 0.0,   y: 4.05, z: 0.0,   r: 1.48, sx: 1.14, sy: 0.96, sz: 1.10, seed: 3.1 },
-      { x: 1.08,  y: 3.42, z: 0.42,  r: 1.18, sx: 1.12, sy: 0.88, sz: 1.06, seed: 9.4 },
-      { x: -1.06, y: 3.48, z: 0.32,  r: 1.22, sx: 1.10, sy: 0.90, sz: 1.08, seed: 15.7 },
-      { x: 0.24,  y: 3.52, z: -0.96, r: 1.16, sx: 1.12, sy: 0.88, sz: 1.08, seed: 22.2 },
-      { x: -0.22, y: 3.36, z: 0.92,  r: 1.08, sx: 1.14, sy: 0.85, sz: 1.02, seed: 28.9 }
-    ];
-    const crownLobes = lobeConfigs.map(function (cfg) {
-      const lg = createWeldedSculptedIcosahedron(cfg.r, 4, function (x, y, z) {
+    for (let i = 0; i < lobeList.length; i++) {
+      const cfg = lobeList[i];
+      const seed = seedBase + i * 7.3;
+      const lg = createWeldedSculptedIcosahedron(cfg.r, 2, function (x, y, z) {
         const len = Math.hypot(x, y, z) || 1.0;
         const nx = x / len, ny = y / len, nz = z / len;
-        const n = fbm3D(nx * 2.3 + cfg.seed, ny * 2.3, nz * 2.3 - cfg.seed, 3);
-        const disp = 0.86 + n * 0.32;
+        // 大小2周波の葉束バンプで球体のツルッとした輪郭を崩す
+        const coarse = fbm3D(nx * 2.5 + seed, ny * 2.5, nz * 2.5 - seed, 3);
+        const tuft = 1.0 - Math.abs(2.0 * noise3D(nx * 5.4 - seed, ny * 5.4, nz * 5.4 + seed) - 1.0);
+        const disp = 0.72 + coarse * 0.36 + tuft * 0.22;
+        let py = y * disp * cfg.sy;
+        if (py < -cfg.r * 0.35) {
+          py = -cfg.r * 0.35 + (py + cfg.r * 0.35) * 0.45;
+        }
         return {
           x: x * disp * cfg.sx + cfg.x,
-          y: y * disp * cfg.sy + cfg.y,
+          y: py + cfg.y,
           z: z * disp * cfg.sz + cfg.z
         };
-      }, 0.0);
-      // 樹冠下部が暗緑・上部が陽当たり明緑になるよう UV.y を高さに連動補正
-      const lPos = lg.attributes.position;
-      const lUv = lg.attributes.uv;
-      for (let i = 0; i < lPos.count; i++) {
-        const hNorm = clamp((lPos.getY(i) - 2.3) / 3.2, 0.08, 0.95);
-        lUv.setY(i, hNorm);
-      }
-      return lg;
-    });
-    const broadleafCrownGeom = mergeGeometries(crownLobes);
+      }, 0.16);
 
-    // 樹種② 4段スカラップ針葉樹：幹 ＋ 下段ほど広く波裾がわずかに反り返る4段コーン樹冠（段裏に深い段差影）
-    const coniferTrunkGeom = new THREE.CylinderGeometry(0.14, 0.36, 2.4, 12);
-    coniferTrunkGeom.translate(0, 1.2, 0);
+      const pos = lg.attributes.position;
+      const norm = lg.attributes.normal;
+      const occ = new Float32Array(pos.count);
+      for (let k = 0; k < pos.count; k++) {
+        const vx = pos.getX(k), vy = pos.getY(k), vz = pos.getZ(k);
+        const ny = norm.getY(k);
+        const hNorm = clamp((vy - minCrownY) / spanY, 0.0, 1.0);
+        const distFromCore = Math.hypot(vx - crownCenter.x, (vy - crownCenter.y) * 1.15, vz - crownCenter.z);
+        const innerFactor = smoothstep(2.45, 0.55, distFromCore);
+        const underFactor = smoothstep(0.25, -0.75, ny);
+        // 下部・内奥ほど 1.0 に近づきシェーダー内で ×0.28 まで深く落ちる
+        occ[k] = clamp((1.0 - hNorm) * 0.46 + innerFactor * 0.36 + underFactor * 0.42, 0.0, 1.0);
+      }
+      lg.setAttribute('aCanopyOcc', new THREE.BufferAttribute(occ, 1));
+      lobeGeoms.push(lg);
+    }
+
+    // 外周シルエットおよび下枝先端に配置する立体交差・放射葉房カード（球面外向き法線ブレンド済み）
+    const cardGeoms = [];
+    const basePlane = new THREE.PlaneGeometry(1.0, 1.0, 2, 2);
+    // カードをわずかにドーム状に反らせて平面板感を消す
+    const bpPos = basePlane.attributes.position;
+    for (let k = 0; k < bpPos.count; k++) {
+      const px = bpPos.getX(k), py = bpPos.getY(k);
+      bpPos.setZ(k, 0.14 * (1.0 - Math.min(1.0, (px * px + py * py) * 2.4)));
+    }
+    basePlane.computeVertexNormals();
+
+    const qRot = new THREE.Quaternion();
+    const euler = new THREE.Euler();
+    const vTmp = new THREE.Vector3();
+    const nTmp = new THREE.Vector3();
+    const radialDir = new THREE.Vector3();
+
+    for (let c = 0; c < cardCount; c++) {
+      const lobeRef = lobeList[c % lobeList.length];
+      const s1 = hash1(seedBase * 13.1 + c * 3.7);
+      const s2 = hash1(seedBase * 17.9 + c * 5.3);
+      const s3 = hash1(seedBase * 23.7 + c * 7.1);
+
+      // 葉塊の外周縁へ押し出してシルエットをギザギザの葉房にする
+      const theta = c * 2.39996 + (s1 - 0.5) * 0.5;
+      const phi = -0.32 + s2 * 1.48; // 下枝の垂れ葉から頭頂葉までカバー
+      const dirX = Math.cos(phi) * Math.cos(theta);
+      const dirY = Math.sin(phi);
+      const dirZ = Math.cos(phi) * Math.sin(theta);
+
+      const pushR = lobeRef.r * (0.78 + s3 * 0.30);
+      const cx = lobeRef.x + dirX * pushR * lobeRef.sx;
+      const cy = lobeRef.y + dirY * pushR * lobeRef.sy;
+      const cz = lobeRef.z + dirZ * pushR * lobeRef.sz;
+
+      const cardScale = (0.86 + s1 * 0.54) * Math.max(0.75, lobeRef.r * 1.18);
+      const cg = basePlane.clone();
+      cg.scale(cardScale, cardScale * (0.88 + s2 * 0.24), cardScale);
+
+      // 外向き接線方向＋ランダムロール角で自然な葉房の重なりを作る
+      const yaw = Math.atan2(cx - crownCenter.x, cz - crownCenter.z) + (s1 - 0.5) * 0.95;
+      const pitch = -Math.asin(clamp((cy - crownCenter.y) / 2.6, -0.85, 0.85)) * 0.68 + (s2 - 0.5) * 0.72;
+      const roll = s3 * Math.PI * 2.0;
+      euler.set(pitch, yaw, roll, 'YXZ');
+      qRot.setFromEuler(euler);
+
+      const cPos = cg.attributes.position;
+      const cNorm = cg.attributes.normal;
+      const cOcc = new Float32Array(cPos.count);
+
+      for (let k = 0; k < cPos.count; k++) {
+        vTmp.fromBufferAttribute(cPos, k).applyQuaternion(qRot);
+        vTmp.x += cx;
+        vTmp.y += cy;
+        vTmp.z += cz;
+        cPos.setXYZ(k, vTmp.x, vTmp.y, vTmp.z);
+
+        // カード法線を樹冠中心からの外向き球面法線と72%ブレンドし、板ポリ感を完全排除
+        nTmp.fromBufferAttribute(cNorm, k).applyQuaternion(qRot);
+        radialDir.set(vTmp.x - crownCenter.x, (vTmp.y - crownCenter.y) * 1.1 + 0.25, vTmp.z - crownCenter.z).normalize();
+        nTmp.lerp(radialDir, 0.72).normalize();
+        cNorm.setXYZ(k, nTmp.x, nTmp.y, nTmp.z);
+
+        const hNorm = clamp((vTmp.y - minCrownY) / spanY, 0.0, 1.0);
+        const under = smoothstep(0.20, -0.65, radialDir.y);
+        cOcc[k] = clamp((1.0 - hNorm) * 0.48 + under * 0.36, 0.0, 0.90);
+      }
+
+      cg.setAttribute('aCanopyOcc', new THREE.BufferAttribute(cOcc, 1));
+      cardGeoms.push(cg);
+    }
+
+    return {
+      crownGeom: mergeGeometries(lobeGeoms),
+      cardGeom: mergeGeometries(cardGeoms)
+    };
+  }
+
+  function createRootedTrunkPart(rTop, rBot, height, flareAmp, swayX, swayZ, lobes, seed) {
+    const g = new THREE.CylinderGeometry(rTop, rBot, height, 14, 5);
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const px = pos.getX(i), py = pos.getY(i) + height * 0.5, pz = pos.getZ(i);
+      const t = clamp(py / height, 0.0, 1.0);
+      const ang = Math.atan2(pz, px);
+      const flare = Math.max(0.0, 1.0 - py / (height * 0.38));
+      const buttress = 1.0 + flareAmp * flare * flare * Math.sin(ang * lobes + seed);
+      const sx = Math.sin(t * Math.PI * 0.85) * swayX + t * swayX * 0.65;
+      const sz = Math.sin(t * Math.PI * 0.75) * swayZ + t * swayZ * 0.65;
+      pos.setXYZ(i, px * buttress + sx, py, pz * buttress + sz);
+    }
+    g.computeVertexNormals();
+    return g;
+  }
+
+  function createTreeGeometries() {
+    // -------------------------------------------------------------------------
+    // 広葉樹アーキタイプA：横に大きく張る大樹（左端前景 [-19.2, 2.8] 等、太い根張り幹＋4大枝＋18葉塊＋38葉房カード）
+    // -------------------------------------------------------------------------
+    const trunkPartsA = [createRootedTrunkPart(0.28, 0.64, 2.45, 0.28, 0.06, -0.03, 5, 0.7)];
+    const branchesA = [
+      [[0.04, 1.95, 0.0], [0.78, 2.55, 0.34], [1.56, 3.05, 0.58]],
+      [[-0.04, 2.02, -0.02], [-0.82, 2.62, 0.26], [-1.62, 3.12, 0.44]],
+      [[0.02, 2.12, -0.04], [0.24, 2.78, -0.74], [0.46, 3.35, -1.42]],
+      [[-0.02, 2.08, 0.04], [-0.22, 2.68, 0.68], [-0.42, 3.18, 1.28]],
+      [[0.58, 2.45, 0.24], [0.95, 3.45, -0.15], [1.18, 4.05, -0.32]],
+      [[-0.62, 2.52, 0.18], [-0.88, 3.55, -0.22], [-1.05, 4.12, -0.40]]
+    ];
+    branchesA.forEach(function (pts, idx) {
+      const curve = new THREE.CatmullRomCurve3(pts.map(function (p) { return new THREE.Vector3(p[0], p[1], p[2]); }));
+      trunkPartsA.push(new THREE.TubeGeometry(curve, 10, idx < 4 ? 0.155 : 0.105, 8, false));
+    });
+    const broadleafTrunkA = mergeGeometries(trunkPartsA);
+
+    const lobesA = [
+      // 下層張り出し枝房（左右非対称の扁平キャノピー棚）
+      { x: -1.78, y: 3.12, z: 0.48,  r: 0.82, sx: 1.26, sy: 0.72, sz: 1.12 },
+      { x: -1.24, y: 2.96, z: -0.58, r: 0.76, sx: 1.20, sy: 0.70, sz: 1.14 },
+      { x: 1.72,  y: 3.04, z: 0.62,  r: 0.84, sx: 1.28, sy: 0.72, sz: 1.10 },
+      { x: 1.38,  y: 3.18, z: -0.48, r: 0.74, sx: 1.18, sy: 0.74, sz: 1.12 },
+      { x: 0.44,  y: 3.28, z: -1.52, r: 0.80, sx: 1.16, sy: 0.72, sz: 1.22 },
+      { x: -0.46, y: 3.14, z: 1.38,  r: 0.74, sx: 1.22, sy: 0.70, sz: 1.14 },
+      { x: 0.62,  y: 2.88, z: 1.16,  r: 0.62, sx: 1.18, sy: 0.68, sz: 1.08 },
+      { x: -0.78, y: 3.22, z: -1.24, r: 0.68, sx: 1.15, sy: 0.74, sz: 1.16 },
+      // 中層葉房（段差と隙間を作る）
+      { x: -1.08, y: 3.88, z: 0.14,  r: 0.88, sx: 1.18, sy: 0.82, sz: 1.10 },
+      { x: 1.04,  y: 3.82, z: -0.08, r: 0.86, sx: 1.16, sy: 0.80, sz: 1.12 },
+      { x: 0.08,  y: 3.74, z: 0.88,  r: 0.78, sx: 1.14, sy: 0.78, sz: 1.08 },
+      { x: -0.14, y: 3.92, z: -0.82, r: 0.82, sx: 1.16, sy: 0.82, sz: 1.10 },
+      { x: -1.62, y: 3.66, z: -0.16, r: 0.58, sx: 1.22, sy: 0.72, sz: 1.04 },
+      { x: 1.58,  y: 3.62, z: 0.18,  r: 0.56, sx: 1.20, sy: 0.70, sz: 1.06 },
+      // 上層クラウン（非対称ドーム頂）
+      { x: -0.32, y: 4.56, z: -0.06, r: 0.92, sx: 1.14, sy: 0.86, sz: 1.10 },
+      { x: 0.48,  y: 4.44, z: 0.18,  r: 0.80, sx: 1.12, sy: 0.84, sz: 1.08 },
+      { x: -0.86, y: 4.32, z: -0.44, r: 0.64, sx: 1.10, sy: 0.78, sz: 1.06 },
+      { x: 0.12,  y: 4.92, z: -0.14, r: 0.60, sx: 1.08, sy: 0.80, sz: 1.04 }
+    ];
+    const builtA = buildSculptedCanopyLobesAndCards(lobesA, new THREE.Vector3(0, 3.65, 0), 2.35, 5.35, 38, 11.4);
+
+    // -------------------------------------------------------------------------
+    // 広葉樹アーキタイプB：縦に伸びる段状広葉樹（主幹が高く3段の葉層に分かれ、枝間の抜けから空や山が覗く15房＋34葉房カード）
+    // -------------------------------------------------------------------------
+    const trunkPartsB = [createRootedTrunkPart(0.18, 0.50, 4.35, 0.24, -0.14, 0.06, 4, 2.1)];
+    const branchesB = [
+      [[0.0, 2.15, 0.0], [0.85, 2.48, 0.28], [1.42, 2.65, 0.44]],
+      [[-0.04, 2.35, 0.02], [-0.78, 2.68, -0.32], [-1.32, 2.84, -0.52]],
+      [[-0.08, 3.35, 0.04], [-0.72, 3.72, 0.34], [-1.18, 3.92, 0.52]],
+      [[-0.06, 3.48, 0.02], [0.64, 3.85, -0.36], [1.08, 4.04, -0.54]],
+      [[-0.12, 4.25, 0.06], [0.22, 4.82, 0.18], [0.38, 5.22, 0.24]]
+    ];
+    branchesB.forEach(function (pts, idx) {
+      const curve = new THREE.CatmullRomCurve3(pts.map(function (p) { return new THREE.Vector3(p[0], p[1], p[2]); }));
+      trunkPartsB.push(new THREE.TubeGeometry(curve, 9, idx < 2 ? 0.125 : 0.095, 8, false));
+    });
+    const broadleafTrunkB = mergeGeometries(trunkPartsB);
+
+    const lobesB = [
+      // 下段シェルフ (y ≈ 2.65..2.95m)
+      { x: 1.44,  y: 2.72, z: 0.44,  r: 0.74, sx: 1.28, sy: 0.66, sz: 1.12 },
+      { x: 0.88,  y: 2.84, z: 0.78,  r: 0.58, sx: 1.20, sy: 0.64, sz: 1.08 },
+      { x: -1.34, y: 2.88, z: -0.50, r: 0.76, sx: 1.26, sy: 0.68, sz: 1.14 },
+      { x: -0.82, y: 2.76, z: 0.42,  r: 0.62, sx: 1.18, sy: 0.64, sz: 1.08 },
+      { x: 0.28,  y: 2.92, z: -0.96, r: 0.64, sx: 1.22, sy: 0.66, sz: 1.12 },
+      // 中段シェルフ (y ≈ 3.90..4.25m — 下段との間に空が覗く明確な抜け空間)
+      { x: -1.16, y: 3.98, z: 0.50,  r: 0.78, sx: 1.22, sy: 0.72, sz: 1.10 },
+      { x: -0.52, y: 4.12, z: 0.76,  r: 0.62, sx: 1.14, sy: 0.70, sz: 1.08 },
+      { x: 1.06,  y: 4.08, z: -0.52, r: 0.76, sx: 1.24, sy: 0.72, sz: 1.10 },
+      { x: 0.54,  y: 3.94, z: 0.42,  r: 0.60, sx: 1.16, sy: 0.68, sz: 1.06 },
+      { x: -0.26, y: 4.18, z: -0.78, r: 0.68, sx: 1.18, sy: 0.74, sz: 1.12 },
+      // 上段クラウン (y ≈ 5.05..5.68m)
+      { x: 0.26,  y: 5.18, z: 0.18,  r: 0.84, sx: 1.16, sy: 0.84, sz: 1.10 },
+      { x: -0.44, y: 5.08, z: -0.14, r: 0.74, sx: 1.14, sy: 0.80, sz: 1.08 },
+      { x: 0.68,  y: 4.96, z: -0.22, r: 0.56, sx: 1.18, sy: 0.72, sz: 1.04 },
+      { x: -0.06, y: 5.58, z: 0.06,  r: 0.62, sx: 1.08, sy: 0.86, sz: 1.06 },
+      { x: 0.34,  y: 5.44, z: 0.52,  r: 0.50, sx: 1.10, sy: 0.76, sz: 1.04 }
+    ];
+    const builtB = buildSculptedCanopyLobesAndCards(lobesB, new THREE.Vector3(0, 4.10, 0), 2.20, 6.05, 34, 47.8);
+
+    // -------------------------------------------------------------------------
+    // 広葉樹アーキタイプC：少し傾いた野原の双幹樹（株立ちした2本幹＋非対称14房＋30葉房カード）
+    // -------------------------------------------------------------------------
+    const stem1Curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.08, 0.0, 0.02),
+      new THREE.Vector3(-0.36, 1.15, 0.12),
+      new THREE.Vector3(-0.78, 2.35, 0.24),
+      new THREE.Vector3(-1.12, 3.25, 0.32)
+    ]);
+    const stem2Curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.10, 0.0, -0.02),
+      new THREE.Vector3(0.46, 0.95, -0.14),
+      new THREE.Vector3(0.96, 1.98, -0.28),
+      new THREE.Vector3(1.38, 2.78, -0.36)
+    ]);
+    const subTwigC1 = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.62, 2.05, 0.18),
+      new THREE.Vector3(-0.24, 2.95, -0.46),
+      new THREE.Vector3(-0.05, 3.55, -0.86)
+    ]);
+    const subTwigC2 = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0.78, 1.75, -0.22),
+      new THREE.Vector3(0.55, 2.48, 0.42),
+      new THREE.Vector3(0.42, 2.92, 0.86)
+    ]);
+    const broadleafTrunkC = mergeGeometries([
+      createRootedTrunkPart(0.32, 0.56, 0.75, 0.26, 0.0, 0.0, 5, 3.9),
+      new THREE.TubeGeometry(stem1Curve, 12, 0.17, 10, false),
+      new THREE.TubeGeometry(stem2Curve, 12, 0.14, 10, false),
+      new THREE.TubeGeometry(subTwigC1, 8, 0.095, 8, false),
+      new THREE.TubeGeometry(subTwigC2, 8, 0.088, 8, false)
+    ]);
+
+    const lobesC = [
+      // 左主幹の高めキャノピー群
+      { x: -1.16, y: 3.48, z: 0.34,  r: 0.88, sx: 1.20, sy: 0.82, sz: 1.12 },
+      { x: -1.78, y: 3.22, z: 0.12,  r: 0.68, sx: 1.24, sy: 0.72, sz: 1.08 },
+      { x: -0.74, y: 3.88, z: 0.56,  r: 0.74, sx: 1.14, sy: 0.80, sz: 1.08 },
+      { x: -1.32, y: 3.96, z: -0.18, r: 0.66, sx: 1.12, sy: 0.78, sz: 1.08 },
+      { x: -0.82, y: 4.34, z: 0.18,  r: 0.64, sx: 1.10, sy: 0.82, sz: 1.06 },
+      { x: -0.08, y: 3.66, z: -0.88, r: 0.76, sx: 1.18, sy: 0.76, sz: 1.14 },
+      { x: -0.58, y: 3.36, z: -0.56, r: 0.62, sx: 1.14, sy: 0.72, sz: 1.08 },
+      // 右副幹の低め傾きキャノピー群
+      { x: 1.44,  y: 2.92, z: -0.38, r: 0.84, sx: 1.24, sy: 0.74, sz: 1.12 },
+      { x: 2.02,  y: 2.68, z: -0.14, r: 0.60, sx: 1.26, sy: 0.68, sz: 1.04 },
+      { x: 1.06,  y: 3.32, z: -0.08, r: 0.72, sx: 1.16, sy: 0.78, sz: 1.08 },
+      { x: 1.32,  y: 2.74, z: -0.96, r: 0.58, sx: 1.18, sy: 0.68, sz: 1.10 },
+      { x: 0.44,  y: 3.04, z: 0.88,  r: 0.72, sx: 1.20, sy: 0.74, sz: 1.12 },
+      { x: 0.92,  y: 2.86, z: 0.54,  r: 0.56, sx: 1.16, sy: 0.68, sz: 1.06 },
+      { x: 0.16,  y: 3.48, z: 0.16,  r: 0.64, sx: 1.14, sy: 0.76, sz: 1.08 }
+    ];
+    const builtC = buildSculptedCanopyLobesAndCards(lobesC, new THREE.Vector3(0.05, 3.35, 0.0), 2.15, 4.85, 30, 89.2);
+
+    // -------------------------------------------------------------------------
+    // 針葉樹：6段の軸ずれ＆深い非対称切れ込み枝房（円錐図形感を完全払拭）
+    // -------------------------------------------------------------------------
+    const coniferTrunkGeom = createRootedTrunkPart(0.11, 0.38, 3.8, 0.20, 0.08, -0.04, 4, 5.2);
 
     const tierSpecs = [
-      { yBot: 1.15, yTop: 2.85, rMax: 1.88, waves: 7, phase: 0.0 },
-      { yBot: 2.25, yTop: 3.95, rMax: 1.54, waves: 7, phase: 0.45 },
-      { yBot: 3.30, yTop: 4.95, rMax: 1.18, waves: 6, phase: 0.90 },
-      { yBot: 4.30, yTop: 6.05, rMax: 0.82, waves: 6, phase: 1.35 }
+      { yBot: 0.95, yTop: 2.45, rMax: 1.96, waves: 8, phase: 0.1,  ox: 0.00,  oz: 0.00,  tiltX: 0.02,  tiltZ: -0.02 },
+      { yBot: 1.82, yTop: 3.32, rMax: 1.66, waves: 9, phase: 0.85, ox: 0.09,  oz: -0.06, tiltX: -0.03, tiltZ: 0.03 },
+      { yBot: 2.68, yTop: 4.12, rMax: 1.38, waves: 8, phase: 1.75, ox: -0.07, oz: 0.08,  tiltX: 0.04,  tiltZ: 0.02 },
+      { yBot: 3.48, yTop: 4.86, rMax: 1.10, waves: 7, phase: 2.55, ox: 0.08,  oz: 0.04,  tiltX: -0.02, tiltZ: -0.04 },
+      { yBot: 4.24, yTop: 5.58, rMax: 0.82, waves: 7, phase: 3.40, ox: -0.05, oz: -0.05, tiltX: 0.03,  tiltZ: 0.03 },
+      { yBot: 4.96, yTop: 6.38, rMax: 0.54, waves: 6, phase: 4.20, ox: 0.04,  oz: -0.02, tiltX: -0.02, tiltZ: 0.02 }
     ];
-    const coniferTiers = tierSpecs.map(function (ts) {
+    const coniferTiers = tierSpecs.map(function (ts, tIdx) {
       const h = ts.yTop - ts.yBot;
-      const cg = new THREE.CylinderGeometry(0.05, ts.rMax, h, 35, 6, false);
+      const cg = new THREE.CylinderGeometry(0.04, ts.rMax, h, 42, 7, false);
       const cp = cg.attributes.position;
       const cu = cg.attributes.uv;
+      const cOcc = new Float32Array(cp.count);
+
       for (let i = 0; i < cp.count; i++) {
         const vx = cp.getX(i), vy = cp.getY(i), vz = cp.getZ(i);
-        const uNorm = clamp((vy + h * 0.5) / h, 0.0, 1.0); // 0(裾) .. 1(頂)
+        const uNorm = clamp((vy + h * 0.5) / h, 0.0, 1.0);
         const ang = Math.atan2(vz, vx);
         const rad = Math.hypot(vx, vz);
 
         if (rad > 0.02) {
-          // 波打つ7枚スカラップ裾＋先端の優美な反り返りフレア
-          const scallop = 1.0 + 0.14 * (1.0 - uNorm * 0.7) * Math.sin(ang * ts.waves + ts.phase);
-          const flareCurve = Math.pow(Math.max(0.0, 1.0 - uNorm), 1.18) / Math.max(0.08, 1.0 - uNorm);
-          const rMul = scallop * clamp(flareCurve, 0.78, 1.18);
-          const droopY = -0.14 * (1.0 - uNorm) * (0.5 + 0.5 * Math.sin(ang * ts.waves + ts.phase));
-          cp.setXYZ(i, vx * rMul, ts.yBot + uNorm * h + droopY, vz * rMul);
+          // 深い切れ込み（枝房ごとに長さと垂れ角が非対称にばらけ、先端が少し跳ね上がる）
+          const lobeWave = Math.sin(ang * ts.waves + ts.phase);
+          const asymNoise = noise3D(Math.cos(ang) * 2.4 + tIdx * 3.1, uNorm * 2.0, Math.sin(ang) * 2.4);
+          const deepCleft = 0.72 + 0.32 * lobeWave + 0.24 * (asymNoise - 0.5);
+          const branchSpread = Math.pow(Math.max(0.0, 1.0 - uNorm), 1.15) / Math.max(0.08, 1.0 - uNorm);
+          const rMul = clamp(deepCleft * (0.35 + 0.65 * (1.0 - uNorm)) + uNorm * 0.85, 0.48, 1.32) * clamp(branchSpread, 0.76, 1.20);
+
+          // 枝中腹が重みで垂れ、外縁先端のみわずかに上へ反り返る松・モミ特有の曲線
+          const tipCurl = Math.pow(Math.max(0.0, 1.0 - uNorm), 2.4) * 0.18 * Math.max(0.0, lobeWave);
+          const droopY = -0.22 * (1.0 - uNorm) * (0.4 + 0.6 * Math.max(0.0, lobeWave)) + tipCurl;
+
+          const nx = vx * rMul + ts.ox + (uNorm - 0.5) * ts.tiltX * h;
+          const ny = ts.yBot + uNorm * h + droopY;
+          const nz = vz * rMul + ts.oz + (uNorm - 0.5) * ts.tiltZ * h;
+          cp.setXYZ(i, nx, ny, nz);
+
+          // 段の下裏・切れ込み谷間を深く暗く落とす
+          const valleyDark = smoothstep(0.4, -0.8, lobeWave) * 0.45;
+          const tierUnder = (1.0 - uNorm) * 0.36 + (1.0 - tIdx / 6.0) * 0.22;
+          cOcc[i] = clamp(valleyDark + tierUnder, 0.0, 0.95);
         } else {
-          // 底面中心を少し上へ凹ませて各段の下裏に暗い段差影を作る
-          const recess = vy < 0 ? 0.24 : 0.0;
-          cp.setXYZ(i, vx, ts.yBot + uNorm * h + recess, vz);
+          const isBottomCenter = vy < 0;
+          const recess = isBottomCenter ? 0.34 : 0.0;
+          cp.setXYZ(i, vx + ts.ox, ts.yBot + uNorm * h + recess, vz + ts.oz);
+          cOcc[i] = isBottomCenter ? 0.96 : 0.10;
         }
-        cu.setY(i, clamp(0.10 + uNorm * 0.78, 0.06, 0.92));
+        cu.setY(i, clamp(0.08 + uNorm * 0.84, 0.05, 0.95));
       }
       cg.computeVertexNormals();
+      cg.setAttribute('aCanopyOcc', new THREE.BufferAttribute(cOcc, 1));
       return cg;
     });
     const coniferCrownGeom = mergeGeometries(coniferTiers);
 
-    // 樹種③ 3房の低木ブッシュ（高さ 0.7〜1.3m）
-    const bushSpecs = [
-      { x: 0.0,   y: 0.54, z: 0.0,  r: 0.58, sx: 1.18, sy: 0.88, sz: 1.12, seed: 41.2 },
-      { x: 0.42,  y: 0.40, z: 0.22, r: 0.46, sx: 1.14, sy: 0.82, sz: 1.08, seed: 47.8 },
-      { x: -0.38, y: 0.42, z: -0.18, r: 0.48, sx: 1.12, sy: 0.84, sz: 1.14, seed: 53.5 }
+    // -------------------------------------------------------------------------
+    // 低木ブッシュ：8房の多スケール凹凸葉塊 ＋ 16枚の外縁葉房カード
+    // -------------------------------------------------------------------------
+    const bushLobeSpecs = [
+      { x: -0.05, y: 0.58, z: 0.02,  r: 0.46, sx: 1.18, sy: 0.84, sz: 1.12 },
+      { x: 0.46,  y: 0.42, z: 0.22,  r: 0.38, sx: 1.22, sy: 0.76, sz: 1.08 },
+      { x: -0.44, y: 0.44, z: -0.18, r: 0.40, sx: 1.16, sy: 0.78, sz: 1.14 },
+      { x: 0.14,  y: 0.38, z: -0.46, r: 0.34, sx: 1.18, sy: 0.74, sz: 1.12 },
+      { x: -0.18, y: 0.36, z: 0.44,  r: 0.32, sx: 1.20, sy: 0.72, sz: 1.08 },
+      { x: 0.72,  y: 0.26, z: -0.12, r: 0.26, sx: 1.24, sy: 0.68, sz: 1.06 },
+      { x: -0.68, y: 0.28, z: 0.18,  r: 0.25, sx: 1.22, sy: 0.68, sz: 1.08 },
+      { x: 0.12,  y: 0.76, z: -0.06, r: 0.30, sx: 1.10, sy: 0.82, sz: 1.06 }
     ];
-    const bushLobes = bushSpecs.map(function (bs) {
-      const bg = createWeldedSculptedIcosahedron(bs.r, 3, function (x, y, z) {
-        const len = Math.hypot(x, y, z) || 1.0;
-        const n = fbm3D((x / len) * 2.5 + bs.seed, (y / len) * 2.5, (z / len) * 2.5, 3);
-        const d = 0.85 + n * 0.30;
-        let py = y * d * bs.sy + bs.y;
-        if (py < 0.02) py = 0.02 + (py - 0.02) * 0.25;
-        return { x: x * d * bs.sx + bs.x, y: py, z: z * d * bs.sz + bs.z };
-      }, 0.0);
-      const bPos = bg.attributes.position;
-      const bUv = bg.attributes.uv;
-      for (let i = 0; i < bPos.count; i++) {
-        bUv.setY(i, clamp(bPos.getY(i) / 1.05, 0.08, 0.94));
-      }
-      return bg;
-    });
-    const bushGeom = mergeGeometries(bushLobes);
+    const builtBush = buildSculptedCanopyLobesAndCards(bushLobeSpecs, new THREE.Vector3(0, 0.45, 0), 0.05, 1.05, 16, 131.6);
 
     return {
-      broadleafTrunkGeom: broadleafTrunkGeom,
-      broadleafCrownGeom: broadleafCrownGeom,
+      broadleafArchetypes: [
+        { trunkGeom: broadleafTrunkA, crownGeom: builtA.crownGeom, cardGeom: builtA.cardGeom },
+        { trunkGeom: broadleafTrunkB, crownGeom: builtB.crownGeom, cardGeom: builtB.cardGeom },
+        { trunkGeom: broadleafTrunkC, crownGeom: builtC.crownGeom, cardGeom: builtC.cardGeom }
+      ],
       coniferTrunkGeom: coniferTrunkGeom,
       coniferCrownGeom: coniferCrownGeom,
-      bushGeom: bushGeom
+      bushGeom: builtBush.crownGeom,
+      bushCardGeom: builtBush.cardGeom
     };
   }
 
-  // 3種類の自然岩ジオメトリ（IcosahedronGeometry(0.55, 4) ＋ 平面スライス減衰による層状角張りと平坦底面）
+  // 3種類の自然岩ジオメトリ
   function createNaturalRockGeometries() {
     const configs = [
-      // ① 池の縁の扁平な川石
       {
-        sx: 1.28, sy: 0.64, sz: 1.06, seed: 61.3, crease: 0.22,
+        sx: 1.28, sy: 0.64, sz: 1.06, seed: 61.3, crease: 0.24,
         planes: [[0.2, 0.92, 0.15, 0.32], [-0.4, 0.78, -0.35, 0.36]]
       },
-      // ② 草原の層状露頭岩（角張った節理ファセット）
       {
-        sx: 1.12, sy: 0.92, sz: 0.96, seed: 73.9, crease: 0.48,
+        sx: 1.12, sy: 0.92, sz: 0.96, seed: 73.9, crease: 0.50,
         planes: [[0.62, 0.68, 0.38, 0.36], [-0.72, 0.58, 0.36, 0.35], [0.12, 0.85, -0.52, 0.38]]
       },
-      // ③ 小道脇・切り株脇の苔むした小石
       {
-        sx: 1.05, sy: 0.76, sz: 0.94, seed: 89.1, crease: 0.32,
+        sx: 1.05, sy: 0.76, sz: 0.94, seed: 89.1, crease: 0.34,
         planes: [[-0.32, 0.86, 0.40, 0.36], [0.55, 0.65, -0.52, 0.38]]
       }
     ];
 
     return configs.map(function (cfg) {
-      return createWeldedSculptedIcosahedron(0.55, 4, function (x, y, z) {
+      return createWeldedSculptedIcosahedron(0.55, 3, function (x, y, z) {
         const len = Math.hypot(x, y, z) || 1.0;
         const nx = x / len, ny = y / len, nz = z / len;
         const fbm = fbm3D(nx * 2.4 + cfg.seed, ny * 2.8, nz * 2.4 - cfg.seed, 3);
@@ -1930,7 +2971,6 @@
         let py = y * scale * cfg.sy;
         let pz = z * scale * cfg.sz;
 
-        // 平面スライス減衰（自然な節理ファセット面を作る）
         for (let p = 0; p < cfg.planes.length; p++) {
           const pl = cfg.planes[p];
           const plLen = Math.hypot(pl[0], pl[1], pl[2]) || 1.0;
@@ -1944,7 +2984,6 @@
           }
         }
 
-        // 底面を平坦化して地面へ安定して半埋め込みできるようにする
         if (py < -0.22) {
           py = -0.22 + (py + 0.22) * 0.20;
         }
@@ -1953,7 +2992,7 @@
     });
   }
 
-  // 非対称な根張り（バットレス）を持つ切り株ジオメトリ
+  // 根張り切り株ジオメトリ
   function createButtressedStumpBarkGeometry(seed, lobeCount) {
     const radialSegs = 36;
     const heightSegs = 12;
@@ -1980,8 +3019,7 @@
     return geom;
   }
 
-  // 切り株上端の根張り輪郭と一致する平面UV年輪天板ジオメトリ
-  function createStumpTopCapGeometry(seed, lobeCount) {
+  function createStumpTopCapGeometry(seed) {
     const segs = 36;
     const shape = new THREE.Shape();
     for (let i = 0; i <= segs; i++) {
@@ -2004,12 +3042,11 @@
     return geom;
   }
 
-  // 補給木箱（ひまわり種燃料シェル入り）構築ヘルパー
+  // 補給木箱プロップ
   function buildFuelSupplyCrate(mats, seedHuskGeom, seedCount) {
     const crate = new THREE.Group();
     const w = 0.86, h = 0.54, d = 0.68;
 
-    // 外枠板壁4枚＋底板
     const wallGeoms = [];
     const frontWall = new THREE.BoxGeometry(w, h, 0.06);
     frontWall.translate(0, h * 0.5, d * 0.5 - 0.03);
@@ -2023,7 +3060,6 @@
     bottomBoard.translate(0, 0.14, 0);
     wallGeoms.push(frontWall, backWall, leftWall, rightWall, bottomBoard);
 
-    // 四隅の木柱
     [-1, 1].forEach(function (sx) {
       [-1, 1].forEach(function (sz) {
         const post = new THREE.BoxGeometry(0.09, h + 0.05, 0.09);
@@ -2037,7 +3073,6 @@
     crateWoodMesh.receiveShadow = true;
     crate.add(crateWoodMesh);
 
-    // 真鍮タガ（上下2本の金具ベルト）
     [0.14, 0.42].forEach(function (by) {
       const bandFront = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, 0.045, d + 0.04), mats.mat_metal_brass);
       bandFront.position.y = by;
@@ -2045,7 +3080,6 @@
       crate.add(bandFront);
     });
 
-    // 箱の中に収められた縞模様ひまわり種燃料プロップ（2〜3個）
     const offsets = [
       { x: -0.18, y: 0.46, z: 0.05, rx: 0.28, ry: 0.4, rz: 0.32 },
       { x: 0.16,  y: 0.48, z: -0.06, rx: -0.22, ry: -0.5, rz: -0.28 },
@@ -2075,15 +3109,15 @@
       crate.add(seedProp);
     }
 
-    const crateAO = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 1.45), mats.mat_contact_ao);
+    const crateAO = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 1.55), mats.mat_contact_ao);
     crateAO.rotation.x = -Math.PI * 0.5;
-    crateAO.position.y = 0.018;
+    crateAO.position.set(-0.18, 0.018, -0.08);
     crate.add(crateAO);
 
     return crate;
   }
 
-  // 風で揺れる赤い吹き流し風見（ウィンドソックポール 高さ 2.4m）
+  // 吹き流し風見
   function buildWindsockPole(mats) {
     const root = new THREE.Group();
 
@@ -2118,7 +3152,6 @@
     hoop.position.x = 0.22;
     swivelPivot.add(hoop);
 
-    // 3節連結の布製吹き流しコーン（main.js で関節ごとに風になびかせる）
     const sockSegments = [];
     let parentPivot = swivelPivot;
     const radii = [0.148, 0.122, 0.094, 0.064];
@@ -2146,18 +3179,20 @@
       parentPivot = segPivot;
     }
 
-    const ao = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), mats.mat_contact_ao);
+    const ao = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.95), mats.mat_contact_ao);
     ao.rotation.x = -Math.PI * 0.5;
-    ao.position.y = 0.018;
+    ao.position.set(-0.10, 0.018, -0.04);
     root.add(ao);
 
     return { root: root, swivelPivot: swivelPivot, sockSegments: sockSegments };
   }
 
-  // 360度を取り囲む遠景山岳リングメッシュ生成（立体厚み・稜線陰影頂点カラー付き）
+  // ===========================================================================
+  // 遠景3重浸食山脈リング（4オクターブ リッジドFBM尖頭稜線・U字谷・手前張り出し支尾根リブ・高コントラスト陰影）
+  // ===========================================================================
   function buildMountainRingMesh(cfg, mats) {
-    const segs = cfg.segments || 96;
-    const rings = 5; // 内側裾 -> 主稜線 -> 外側斜面
+    const segs = cfg.segments || 180;
+    const rings = 7; // 山裾 -> 手前支尾根先端 -> 山腹下段 -> 山腹上段 -> 鋭い主稜線ピーク -> 背斜面 -> 外裾
     const positions = [];
     const colors = [];
     const uvs = [];
@@ -2168,62 +3203,83 @@
     const hazeCol = new THREE.Color(cfg.hazeHex);
     const snowCol = cfg.snowHex ? new THREE.Color(cfg.snowHex) : null;
     const workCol = new THREE.Color();
-    const sunDirXZ = new THREE.Vector2(18.0, 7.5).normalize();
+    const sunDirXZ = new THREE.Vector2(25.0, 9.2).normalize();
 
-    // 各角度の稜線高さを事前計算
     const ridgeHeights = new Float32Array(segs + 1);
+    const spurStrengths = new Float32Array(segs + 1);
+
     for (let s = 0; s <= segs; s++) {
       const iWrap = s % segs;
       const theta = (iWrap / segs) * Math.PI * 2.0;
-      const wave1 = 0.5 + 0.5 * Math.sin(theta * 5.0 + cfg.seed);
-      const wave2 = 0.5 + 0.5 * Math.cos(theta * 9.0 - cfg.seed * 1.7);
-      const wave3 = 0.5 + 0.5 * Math.sin(theta * 17.0 + cfg.seed * 2.9);
-      const ridge = Math.pow(wave1 * 0.52 + wave2 * 0.32 + wave3 * 0.16, 1.25);
-      ridgeHeights[s] = lerp(cfg.minH, cfg.maxH, ridge);
+      const cx = Math.cos(theta);
+      const cz = Math.sin(theta);
+
+      // 円周上で完全にシームレスかつ正弦波感ゼロの4オクターブ・リッジドFBM浸食稜線
+      const rMain = ridgedFbm3D(cx * 3.1 + cfg.seed * 4.3, cfg.seed * 1.7, cz * 3.1 - cfg.seed * 2.9, 4);
+      const macroMassif = fbm3D(cx * 1.45 - cfg.seed * 2.1, 3.4, cz * 1.45 + cfg.seed * 1.9, 3);
+      // U字谷の深い切れ込み（谷間を低く抑え、主峰群を鋭く立ち上げる）
+      const valleyCarve = Math.pow(clamp(macroMassif * 1.18 - 0.08, 0.0, 1.0), 1.45);
+      const sharpPeak = clamp(rMain * (0.42 + 0.78 * valleyCarve), 0.0, 1.0);
+
+      ridgeHeights[s] = lerp(cfg.minH, cfg.maxH, sharpPeak);
+      // 山腹から手前へ突き出す支尾根（スパーリブ）
+      const spurNoise = ridgedFbm3D(cx * 7.8 + cfg.seed * 9.1, 5.2, cz * 7.8 - cfg.seed * 6.4, 3);
+      spurStrengths[s] = spurNoise * sharpPeak;
     }
 
-    // 半径オフセット率と高さ率（内側山裾から稜線ピークを経て外側へ落ちる立体山脈断面）
-    const rOffsets = [-cfg.width * 0.55, -cfg.width * 0.24, 0.0, cfg.width * 0.22, cfg.width * 0.50];
-    const hRatios = [-0.15, 0.52, 1.0, 0.58, -0.20];
+    const rOffsets = [-cfg.width * 0.62, -cfg.width * 0.40, -cfg.width * 0.22, -cfg.width * 0.09, 0.0, cfg.width * 0.22, cfg.width * 0.52];
+    const hRatios = [-0.14, 0.20, 0.48, 0.76, 1.0, 0.56, -0.18];
 
     for (let r = 0; r < rings; r++) {
       for (let s = 0; s <= segs; s++) {
         const theta = ((s % segs) / segs) * Math.PI * 2.0;
         const peakH = ridgeHeights[s];
-        const prevH = ridgeHeights[(s - 1 + segs) % segs];
-        const nextH = ridgeHeights[(s + 1) % segs];
+        const spur = spurStrengths[s];
 
-        const spurJitter = (r === 1 ? 1.0 : 0.0) * Math.sin(theta * 23.0 + cfg.seed) * (cfg.width * 0.08);
-        const rad = cfg.radius + rOffsets[r] + spurJitter;
-        const y = hRatios[r] < 0 ? cfg.baseY : lerp(cfg.baseY, peakH, hRatios[r]);
+        // 支尾根リブが手前（内側）へ立体的に張り出し、U字谷の奥行きを作る
+        const spurPullIn = (r >= 1 && r <= 3)
+          ? -spur * cfg.width * (r === 2 ? 0.28 : 0.18)
+          : 0.0;
+        const spurHeightBoost = (r >= 1 && r <= 3) ? spur * (peakH - cfg.baseY) * 0.16 : 0.0;
+
+        const rad = cfg.radius + rOffsets[r] + spurPullIn;
+        const y = hRatios[r] < 0
+          ? cfg.baseY
+          : (lerp(cfg.baseY, peakH, hRatios[r]) + spurHeightBoost);
 
         const px = Math.cos(theta) * rad;
         const pz = Math.sin(theta) * rad;
         positions.push(px, y, pz);
-        uvs.push((s / segs) * 18.0, clamp((y - cfg.baseY) / Math.max(1.0, cfg.maxH), 0.0, 1.0) * 2.5);
+        uvs.push((s / segs) * 22.0, clamp((y - cfg.baseY) / Math.max(1.0, cfg.maxH), 0.0, 1.0) * 3.0);
 
-        // 太陽に対する斜面方位（接線方向の傾き＋内外斜面向き）から立体的な陽当たりと谷影を焼き込む
+        const prevH = ridgeHeights[(s - 1 + segs) % segs];
+        const nextH = ridgeHeights[(s + 1) % segs];
+        const prevSpur = spurStrengths[(s - 1 + segs) % segs];
+        const nextSpur = spurStrengths[(s + 1) % segs];
+
         const tangX = -Math.sin(theta), tangZ = Math.cos(theta);
-        const slopeAlong = (prevH - nextH) * 0.14;
-        const radialSign = r <= 2 ? -1.0 : 1.0;
-        const nx = Math.cos(theta) * radialSign * 0.65 + tangX * slopeAlong;
-        const nz = Math.sin(theta) * radialSign * 0.65 + tangZ * slopeAlong;
+        const slopeAlong = (prevH - nextH) * 0.22 + (prevSpur - nextSpur) * (r <= 3 ? 2.4 : 0.4);
+        const radialSign = r <= 4 ? -1.0 : 1.0;
+        const nx = Math.cos(theta) * radialSign * 0.55 + tangX * slopeAlong;
+        const nz = Math.sin(theta) * radialSign * 0.55 + tangZ * slopeAlong;
         const nLen = Math.hypot(nx, nz) || 1.0;
         const sunFacing = clamp((nx / nLen) * sunDirXZ.x + (nz / nLen) * sunDirXZ.y, -1.0, 1.0);
-        const litFactor = clamp(0.50 + sunFacing * 0.45, 0.08, 1.0);
+
+        // 太陽側斜面と谷影斜面のコントラストを強化
+        const valleyAO = (r <= 3) ? smoothstep(0.05, 0.65, spur) * 0.35 + 0.65 : 0.85;
+        const litFactor = clamp((0.44 + sunFacing * 0.54) * valleyAO, 0.04, 1.0);
 
         workCol.copy(shadowCol).lerp(baseCol, litFactor);
 
-        // 上部冠雪・岩稜ニュアンス
         const altNorm = clamp(y / cfg.maxH, 0.0, 1.0);
-        if (snowCol && altNorm > 0.66) {
-          const snowAmt = smoothstep(0.66, 0.94, altNorm) * (0.45 + 0.55 * litFactor);
-          workCol.lerp(snowCol, snowAmt * 0.78);
+        if (snowCol && altNorm > 0.62) {
+          const ridgeCrest = r === 4 ? 1.0 : (r === 3 ? 0.75 : 0.35);
+          const snowAmt = smoothstep(0.62, 0.92, altNorm) * (0.30 + 0.70 * litFactor) * ridgeCrest;
+          workCol.lerp(snowCol, snowAmt * 0.84);
         }
 
-        // 山裾の大気霞ブレンド
-        const baseHaze = smoothstep(cfg.minH * 0.55, cfg.baseY + 2.0, y);
-        workCol.lerp(hazeCol, baseHaze * 0.45);
+        const baseHaze = smoothstep(cfg.minH * 0.52, cfg.baseY + 2.0, y);
+        workCol.lerp(hazeCol, baseHaze * 0.42);
 
         colors.push(workCol.r, workCol.g, workCol.b);
       }
@@ -2254,17 +3310,16 @@
     return mesh;
   }
 
-  // 燕尾（スワローテイル）型タペストリー旗ジオメトリ
+  // 燕尾タペストリー旗
   function createSwallowtailBannerGeometry(width, height) {
     const cols = 4, rows = 8;
     const hw = width * 0.5;
     const pos = [], uvs = [], idx = [];
     for (let r = 0; r <= rows; r++) {
-      const v = r / rows; // 0(上端吊り元) .. 1(下端燕尾)
+      const v = r / rows;
       for (let c = 0; c <= cols; c++) {
         const u = c / cols;
         const x = (u - 0.5) * 2.0 * hw * (1.0 - v * 0.08);
-        // 中央がV字に切り込まれた燕尾シルエット
         const notch = (1.0 - Math.abs(u - 0.5) * 2.0) * 0.34 * smoothstep(0.55, 1.0, v);
         const y = -v * height + notch;
         pos.push(x, y, 0.0);
@@ -2289,6 +3344,266 @@
     return geom;
   }
 
+  // ===========================================================================
+  // カメラ手前の前景フレーミング（左右下隅：苔境界石・低木杭と麻ロープ柵・シダ＆ススキ穂束）
+  // ===========================================================================
+  function buildForegroundFraming(stage1Group, mats, rockGeoms, fernGeom) {
+    const fgGroup = new THREE.Group();
+    stage1Group.add(fgGroup);
+
+    // 操作と中央上昇視界を一切邪魔せず、開始画面の左右下隅で4層奥行きを作る木杭＆麻ロープ柵
+    const fenceSides = [
+      // 左手前柵（画面左下隅に覗く）
+      {
+        posts: [[-2.95, 5.75, 0.86], [-4.55, 6.45, 0.96], [-6.35, 7.15, 0.88]],
+        boulders: [[-2.65, 5.45, 0.62], [-3.85, 6.05, 0.82], [-5.25, 6.85, 0.95]]
+      },
+      // 右手前柵（画面右下隅に覗く）
+      {
+        posts: [[3.95, 5.85, 0.88], [5.55, 6.50, 0.98], [7.25, 7.20, 0.86]],
+        boulders: [[3.60, 5.50, 0.66], [4.95, 6.15, 0.86], [6.45, 6.85, 0.92]]
+      }
+    ];
+
+    const fernPlacements = [];
+    const plumeCurves = [];
+
+    fenceSides.forEach(function (sideCfg, sIdx) {
+      const postTops = [];
+      sideCfg.posts.forEach(function (p, pIdx) {
+        const px = p[0], pz = p[1], ph = p[2];
+        const py = getTerrainHeight(px, pz);
+
+        const postGroup = new THREE.Group();
+        postGroup.position.set(px, py - 0.04, pz);
+        postGroup.rotation.set((hash1(sIdx * 11 + pIdx) - 0.5) * 0.10, pIdx * 1.1, (hash1(sIdx * 17 + pIdx) - 0.5) * 0.10);
+
+        const stake = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.115, ph, 12), mats.mat_wood_bark);
+        stake.position.y = ph * 0.5;
+        stake.castShadow = true;
+        stake.receiveShadow = true;
+        postGroup.add(stake);
+
+        const stakeCap = new THREE.Mesh(new THREE.CircleGeometry(0.083, 12), mats.mat_wood_endgrain);
+        stakeCap.rotation.x = -Math.PI * 0.5;
+        stakeCap.position.y = ph + 0.002;
+        stakeCap.receiveShadow = true;
+        postGroup.add(stakeCap);
+
+        const brassBand = new THREE.Mesh(new THREE.TorusGeometry(0.092, 0.016, 8, 16), mats.mat_metal_brass);
+        brassBand.rotation.x = Math.PI * 0.5;
+        brassBand.position.y = ph * 0.80;
+        brassBand.castShadow = true;
+        postGroup.add(brassBand);
+
+        const pAo = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.72), mats.mat_contact_ao);
+        pAo.rotation.x = -Math.PI * 0.5;
+        pAo.rotation.z = -0.35;
+        pAo.position.set(-0.14, 0.055, -0.05);
+        postGroup.add(pAo);
+
+        fgGroup.add(postGroup);
+        postTops.push(new THREE.Vector3(px, py + ph * 0.76, pz));
+
+        // 木杭足元のシダ束＆ススキ穂
+        fernPlacements.push({ x: px + (sIdx === 0 ? 0.28 : -0.28), z: pz - 0.18, s: 0.92 + pIdx * 0.12 });
+        fernPlacements.push({ x: px + (sIdx === 0 ? -0.35 : 0.35), z: pz + 0.15, s: 1.05 + pIdx * 0.10 });
+      });
+
+      // 木杭間を優美に弛んで繋ぐ麻ロープ（TubeGeometry + mat_sail_canvas）
+      for (let k = 0; k < postTops.length - 1; k++) {
+        const a = postTops[k];
+        const b = postTops[k + 1];
+        const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5);
+        mid.y -= 0.16;
+        const ropeCurve = new THREE.CatmullRomCurve3([a, mid, b]);
+        const ropeMesh = new THREE.Mesh(new THREE.TubeGeometry(ropeCurve, 14, 0.022, 8, false), mats.mat_sail_canvas);
+        ropeMesh.castShadow = true;
+        fgGroup.add(ropeMesh);
+      }
+
+      // 苔むした前景境界石
+      sideCfg.boulders.forEach(function (b, bIdx) {
+        const bx = b[0], bz = b[1], bs = b[2];
+        const by = getTerrainHeight(bx, bz);
+        const bm = new THREE.Mesh(rockGeoms[(bIdx + sIdx) % 3], mats.mat_natural_rock);
+        bm.position.set(bx, by + bs * 0.14 - 0.09, bz);
+        bm.rotation.set(0.12 * (bIdx - 1), bIdx * 1.9 + sIdx, -0.08 * bIdx);
+        bm.scale.set(bs * 1.18, bs * 0.88, bs);
+        bm.castShadow = true;
+        bm.receiveShadow = true;
+        fgGroup.add(bm);
+
+        const rAo = new THREE.Mesh(new THREE.PlaneGeometry(bs * 2.1, bs * 1.6), mats.mat_contact_ao);
+        rAo.rotation.x = -Math.PI * 0.5;
+        rAo.rotation.z = -0.35;
+        rAo.position.set(bx - bs * 0.24, by + 0.024, bz - bs * 0.09);
+        fgGroup.add(rAo);
+
+        fernPlacements.push({ x: bx + (sIdx === 0 ? -0.36 : 0.36), z: bz + 0.22, s: 0.84 + bIdx * 0.16 });
+
+        // 風に揺れるススキの穂（金色麦わら色）
+        for (let p = 0; p < 2; p++) {
+          const sx = bx + (p === 0 ? -0.22 : 0.24) * (sIdx === 0 ? 1 : -1);
+          const sz = bz + 0.16 + p * 0.14;
+          const sy = getTerrainHeight(sx, sz);
+          const leanX = (sIdx === 0 ? 0.24 : -0.24) + (p - 0.5) * 0.12;
+          plumeCurves.push({
+            base: new THREE.Vector3(sx, sy, sz),
+            leanX: leanX,
+            h: 0.96 + bIdx * 0.14 + p * 0.10
+          });
+        }
+      });
+    });
+
+    // シダ束 InstancedMesh
+    const fernInst = new THREE.InstancedMesh(fernGeom, mats.mat_foliage_leaf, fernPlacements.length);
+    fernInst.castShadow = true;
+    fernInst.receiveShadow = true;
+    fernInst.frustumCulled = false;
+    const dummy = new THREE.Object3D();
+    const fCol = new THREE.Color();
+    for (let i = 0; i < fernPlacements.length; i++) {
+      const fp = fernPlacements[i];
+      const fy = getTerrainHeight(fp.x, fp.z);
+      dummy.position.set(fp.x, fy - 0.03, fp.z);
+      dummy.rotation.set(0, i * 1.95, 0);
+      dummy.scale.setScalar(fp.s);
+      dummy.updateMatrix();
+      fernInst.setMatrixAt(i, dummy.matrix);
+      fCol.setHSL(0.26 + (i % 3) * 0.02, 0.52, 0.34 + (i % 4) * 0.05);
+      fernInst.setColorAt(i, fCol);
+    }
+    fernInst.instanceMatrix.needsUpdate = true;
+    fernInst.instanceColor.needsUpdate = true;
+    fgGroup.add(fernInst);
+
+    // ススキ穂メッシュ群
+    const stalkGeoms = [];
+    const plumeHeadGeoms = [];
+    plumeCurves.forEach(function (pc) {
+      const c = new THREE.CatmullRomCurve3([
+        pc.base,
+        new THREE.Vector3(pc.base.x + pc.leanX * 0.4, pc.base.y + pc.h * 0.55, pc.base.z - 0.06),
+        new THREE.Vector3(pc.base.x + pc.leanX, pc.base.y + pc.h, pc.base.z - 0.14)
+      ]);
+      stalkGeoms.push(new THREE.TubeGeometry(c, 8, 0.011, 6, false));
+
+      const tipC = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(pc.base.x + pc.leanX * 0.65, pc.base.y + pc.h * 0.74, pc.base.z - 0.09),
+        new THREE.Vector3(pc.base.x + pc.leanX * 1.05, pc.base.y + pc.h * 1.02, pc.base.z - 0.15),
+        new THREE.Vector3(pc.base.x + pc.leanX * 1.32, pc.base.y + pc.h * 1.12, pc.base.z - 0.20)
+      ]);
+      plumeHeadGeoms.push(new THREE.TubeGeometry(tipC, 7, 0.032, 7, false));
+    });
+    if (stalkGeoms.length > 0) {
+      const stalkMesh = new THREE.Mesh(mergeGeometries(stalkGeoms), mats.mat_foliage_leaf);
+      stalkMesh.castShadow = true;
+      fgGroup.add(stalkMesh);
+
+      const plumeMesh = new THREE.Mesh(mergeGeometries(plumeHeadGeoms), mats.mat_sail_canvas);
+      plumeMesh.castShadow = true;
+      fgGroup.add(plumeMesh);
+    }
+  }
+
+  // ===========================================================================
+  // 第2〜第3段階の上昇空間ランドマーク：節理岩肌の小型浮遊岩礁7基（草木・石灯・垂れ雲付き）
+  // ===========================================================================
+  function buildFloatingSkyCrags(scene, mats, cumulusGeoms, bushGeom, bushCardGeom) {
+    const cragSpecs = [
+      { x: -25.5, y: 46.0,  z: -18.5, s: 1.05, treeTint: 0x3b8432, rot: 0.4 },
+      { x: 26.8,  y: 58.5,  z: -21.0, s: 1.18, treeTint: 0x4c9636, rot: 1.7 },
+      { x: -34.0, y: 72.0,  z: -28.0, s: 1.38, treeTint: 0x2f7432, rot: 2.9 },
+      { x: 32.5,  y: 84.5,  z: -25.5, s: 1.26, treeTint: 0x5aa038, rot: 4.1 },
+      { x: -27.0, y: 98.0,  z: -20.5, s: 1.15, treeTint: 0x3b8432, rot: 5.2 },
+      { x: 38.0,  y: 108.5, z: -32.0, s: 1.42, treeTint: 0x2d6e38, rot: 0.9 },
+      { x: -36.5, y: 116.5, z: -30.0, s: 1.28, treeTint: 0x488f38, rot: 2.3 }
+    ];
+
+    // 共通浮遊岩礁スパイアジオメトリ
+    const spireGeom = new THREE.CylinderGeometry(2.15, 0.12, 2.35, 16, 5, false);
+    spireGeom.translate(0, -1.12, 0);
+    const spPos = spireGeom.attributes.position;
+    for (let i = 0; i < spPos.count; i++) {
+      const vx = spPos.getX(i), vy = spPos.getY(i), vz = spPos.getZ(i);
+      const t = clamp((0.06 - vy) / 2.35, 0.0, 1.0);
+      const ang = Math.atan2(vz, vx);
+      const rad = Math.hypot(vx, vz);
+      if (rad > 0.04) {
+        const rib = 1.0 + 0.22 * Math.sin(ang * 6.0 + t * 2.5) + 0.12 * Math.cos(ang * 9.0 - t * 3.1);
+        const cone = Math.pow(Math.max(0.0, 1.0 - t * 0.92), 0.65) / Math.max(0.08, 1.0 - t * 0.95);
+        const mul = rib * clamp(cone, 0.62, 1.28);
+        spPos.setXYZ(i, vx * mul, vy, vz * mul);
+      }
+    }
+    const spireNonIdx = spireGeom.toNonIndexed();
+    spireNonIdx.computeVertexNormals();
+
+    const turfCapGeom = createPlanarTopCylinderGeometry(2.08, 2.18, 0.26, 20, 0.22);
+    turfCapGeom.translate(0, 0.10, 0);
+
+    const crags = [];
+    cragSpecs.forEach(function (cs, idx) {
+      const g = new THREE.Group();
+      g.position.set(cs.x, cs.y, cs.z);
+      g.rotation.y = cs.rot;
+      g.scale.setScalar(cs.s);
+
+      const rockBody = new THREE.Mesh(spireNonIdx, mats.mat_natural_rock);
+      rockBody.castShadow = true;
+      rockBody.receiveShadow = true;
+      g.add(rockBody);
+
+      const turfCap = new THREE.Mesh(turfCapGeom, mats.mat_stone_masonry);
+      turfCap.receiveShadow = true;
+      g.add(turfCap);
+
+      // 岩礁上の緑ブッシュ（樹冠マットマテリアル＋切り抜き葉房カード）
+      const bushMat = mats.mat_tree_canopy.clone();
+      bushMat.name = 'mat_tree_canopy';
+      bushMat.color.setHex(cs.treeTint);
+      const bushM = new THREE.Mesh(bushGeom, bushMat);
+      bushM.position.set(-0.45, 0.20, -0.15);
+      bushM.scale.setScalar(1.35);
+      bushM.castShadow = true;
+      g.add(bushM);
+
+      const cardMat = mats.mat_tree_leaf_card.clone();
+      cardMat.name = 'mat_tree_leaf_card';
+      cardMat.color.setHex(cs.treeTint);
+      const bushCards = new THREE.Mesh(bushCardGeom, cardMat);
+      bushCards.position.copy(bushM.position);
+      bushCards.scale.copy(bushM.scale);
+      g.add(bushCards);
+
+      // 小さな石灯（文字ゼロの幾何学石柱＋星結晶コア）
+      const lanternBase = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 0.48, 8), mats.mat_stone_masonry);
+      lanternBase.position.set(0.82, 0.46, 0.32);
+      g.add(lanternBase);
+
+      const lanternGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), mats.mat_star_crystal);
+      lanternGem.position.set(0.82, 0.84, 0.32);
+      g.add(lanternGem);
+
+      const lanternRoof = new THREE.Mesh(new THREE.ConeGeometry(0.30, 0.22, 8), mats.mat_stone_masonry);
+      lanternRoof.position.set(0.82, 1.06, 0.32);
+      g.add(lanternRoof);
+
+      // 岩礁の足元に絡みつく雲の滝シェルフ
+      const wispA = new THREE.Mesh(cumulusGeoms[idx % 2 === 0 ? 0 : 4], mats.mat_cloud_puff);
+      wispA.position.set(0.4, -0.52, 0.3);
+      wispA.scale.set(1.25, 0.72, 1.15);
+      g.add(wispA);
+
+      scene.add(g);
+      crags.push({ group: g, baseY: cs.y, phase: idx * 1.15 });
+    });
+
+    return crags;
+  }
+
   /**
    * 3段階すべてを含む真の3Dワールド構築
    */
@@ -2298,7 +3613,7 @@
       getTerrainNormal: getTerrainNormal
     };
 
-    // 0. 高度連動非線形スカイドーム（遠景3重山並み r=290m の外周を包む半径 450m）
+    // 0. 高度連動非線形スカイドーム
     const skyDome = new THREE.Mesh(new THREE.SphereGeometry(450, 48, 32), mats.mat_sky_dome);
     scene.add(skyDome);
     worldRefs.skyDome = skyDome;
@@ -2309,26 +3624,25 @@
     const stage1Group = new THREE.Group();
     scene.add(stage1Group);
 
-    // 1. 直径 340m 円形スカート地形＋池掘り下げ盆地＋小道・雲影ワールド頂点カラー
-    const terrainGeom = new THREE.PlaneGeometry(340, 340, 136, 136);
+    // 1. 直径 340m 円形スカート地形（変数分離格子波 sin*cos を全廃し、等方性3D FBMパッチへ刷新）
+    const terrainGeom = new THREE.PlaneGeometry(340, 340, 160, 160);
     terrainGeom.rotateX(-Math.PI * 0.5);
     const posAttr = terrainGeom.attributes.position;
     const uvAttr = terrainGeom.attributes.uv;
     const colArr = new Float32Array(posAttr.count * 3);
 
-    const cMeadowBase = new THREE.Color(0x7fb46e);
-    const cMeadowShadow = new THREE.Color(0x568650);
-    const cMeadowSun = new THREE.Color(0xc2dc82);
-    const cApronEarth = new THREE.Color(0x9c724c);
-    const cPathDirt = new THREE.Color(0xa67a52);
-    const cPondMud = new THREE.Color(0x4e5c38);
-    const cPondGravel = new THREE.Color(0x8c826c);
-    const cPondAbyss = new THREE.Color(0x1b4246);
-    const cMountainFoot = new THREE.Color(0x366852);
+    const cMeadowBase = new THREE.Color(0x6fa65c);
+    const cMeadowShadow = new THREE.Color(0x3f703a);
+    const cMeadowSun = new THREE.Color(0xb6d272);
+    const cApronEarth = new THREE.Color(0x8e6440);
+    const cPathDirt = new THREE.Color(0x9a6f49);
+    const cPondMud = new THREE.Color(0x3d4b2c);
+    const cPondGravel = new THREE.Color(0x827862);
+    const cPondAbyss = new THREE.Color(0x14383c);
+    const cMountainFoot = new THREE.Color(0x285440);
     const vCol = new THREE.Color();
 
     for (let i = 0; i < posAttr.count; i++) {
-      // 四角グリッドを半径170m（直径340m）の完全な円盤へ等面積写像し、上空からも四角い角を一切露出させない
       const sx = posAttr.getX(i) / 170.0;
       const sz = posAttr.getZ(i) / 170.0;
       const wx = sx * Math.sqrt(Math.max(0.0, 1.0 - 0.5 * sz * sz)) * 170.0;
@@ -2336,42 +3650,37 @@
       const wy = getTerrainHeight(wx, wz);
 
       posAttr.setXYZ(i, wx, wy, wz);
-      // ワールド平面UVでタイル歪みを防ぐ
       uvAttr.setXY(i, wx / 340.0 + 0.5, wz / 340.0 + 0.5);
 
-      // ワールド空間頂点カラー計算（雲影ムラ・丘の陽当たり・赤土エプロン・蛇行小道・池汀と水底）
       const dist = Math.hypot(wx, wz);
-      const cloudDapple = 0.5 + 0.5 * Math.sin(wx * 0.055 + 0.7) * Math.cos(wz * 0.048 - 0.4);
+      // 格子縞の原因だった sin(wx)*cos(wz) を廃止し、回転付き3D等方FBMパッチで自然な草原の明暗ムラを生成
+      const organicPatch = fbm3D(wx * 0.036 + 13.4, 2.1, wz * 0.036 - 9.7, 3);
       const hillSun = clamp((wy - 0.2) / 7.5, 0.0, 1.0);
 
-      vCol.copy(cMeadowShadow).lerp(cMeadowBase, 0.35 + 0.65 * cloudDapple);
-      vCol.lerp(cMeadowSun, hillSun * 0.48);
+      vCol.copy(cMeadowShadow).lerp(cMeadowBase, clamp(organicPatch * 1.18 - 0.06, 0.0, 1.0));
+      vCol.lerp(cMeadowSun, hillSun * 0.44);
 
-      // 外周スカートは第1山岳層の森色へ滑らかに馴染ませる
       const skirtBlend = smoothstep(115.0, 166.0, dist);
-      vCol.lerp(cMountainFoot, skirtBlend * 0.72);
+      vCol.lerp(cMountainFoot, skirtBlend * 0.74);
 
-      // 発進デッキ周囲 (r = 3.1〜5.5m) の踏み固められた赤土エプロンと風車足元エプロン
       const apronMask = smoothstep(5.6, 3.5, dist);
       const wmApron = smoothstep(4.6, 2.5, Math.hypot(wx - 14.5, wz - (-11.5)));
-      vCol.lerp(cApronEarth, Math.max(apronMask * 0.88, wmApron * 0.78));
+      vCol.lerp(cApronEarth, Math.max(apronMask * 0.86, wmApron * 0.78));
 
-      // 蛇行する土の小道（幅約 1.8m）
       const dPath = getMinPathDistance(wx, wz);
-      const pathWobble = 0.14 * Math.sin(wx * 0.9 + wz * 0.8);
+      const pathWobble = (fbm3D(wx * 0.28, 0.5, wz * 0.28, 2) - 0.5) * 0.34;
       const pathMask = smoothstep(1.25 + pathWobble, 0.52, dPath);
       vCol.lerp(cPathDirt, pathMask * 0.90);
 
-      // 掘り下げた池の汀の湿った泥・苔ベルトと浅瀬砂礫・中央深淵ティール
       const uPond = getPondNormalizedDist(wx, wz);
       if (uPond < 1.20) {
         const mudBelt = smoothstep(1.20, 1.03, uPond) * smoothstep(0.76, 0.98, uPond);
-        vCol.lerp(cPondMud, mudBelt * 0.86);
+        vCol.lerp(cPondMud, mudBelt * 0.88);
         if (uPond < 1.03) {
           const shallowBed = smoothstep(1.03, 0.82, uPond);
           vCol.lerp(cPondGravel, shallowBed * 0.82);
           const deepBed = smoothstep(0.84, 0.25, uPond);
-          vCol.lerp(cPondAbyss, deepBed * 0.94);
+          vCol.lerp(cPondAbyss, deepBed * 0.95);
         }
       }
 
@@ -2386,28 +3695,28 @@
     terrainMesh.receiveShadow = true;
     stage1Group.add(terrainMesh);
 
-    // 2. 360度を取り囲む3重の遠景山並みパノラマ（硬い地平線を完全に解消）
+    // 2. 360度を取り囲む3重の遠景浸食山並み（リッジドFBM＋U字谷＋手前張り出し支尾根）
     const mountainLayer1 = buildMountainRingMesh({
-      radius: 145.0, width: 32.0, minH: 10.5, maxH: 22.5, baseY: -4.0, segments: 96,
-      baseHex: 0x2f6252, shadowHex: 0x1c3f36, hazeHex: 0x7fb4be, snowHex: null, seed: 1.4
+      radius: 145.0, width: 36.0, minH: 9.5, maxH: 25.5, baseY: -4.0, segments: 180,
+      baseHex: 0x2d604e, shadowHex: 0x112b24, hazeHex: 0x76aab8, snowHex: null, seed: 1.4
     }, mats);
     const mountainLayer2 = buildMountainRingMesh({
-      radius: 215.0, width: 42.0, minH: 22.0, maxH: 42.5, baseY: -6.0, segments: 96,
-      baseHex: 0x4f7ea6, shadowHex: 0x33557a, hazeHex: 0xa2cce0, snowHex: 0xc2dced, seed: 3.9
+      radius: 215.0, width: 48.0, minH: 20.0, maxH: 46.5, baseY: -6.0, segments: 180,
+      baseHex: 0x4b7ba4, shadowHex: 0x233f5e, hazeHex: 0x9ec8de, snowHex: 0xd0e6f4, seed: 3.9
     }, mats);
     const mountainLayer3 = buildMountainRingMesh({
-      radius: 290.0, width: 54.0, minH: 34.0, maxH: 58.5, baseY: -8.0, segments: 96,
-      baseHex: 0x8ebad9, shadowHex: 0x6c98be, hazeHex: 0xcbe8f2, snowHex: 0xd6ebf7, seed: 7.2
+      radius: 290.0, width: 60.0, minH: 31.0, maxH: 64.0, baseY: -8.0, segments: 180,
+      baseHex: 0x86b4d6, shadowHex: 0x5682aa, hazeHex: 0xc8e5f0, snowHex: 0xe4f3fc, seed: 7.2
     }, mats);
     stage1Group.add(mountainLayer1);
     stage1Group.add(mountainLayer2);
     stage1Group.add(mountainLayer3);
 
-    // 3. 複合3D石組み＆木枠発進デッキ（上面 y = 0.36m）
+    // 3. 立体レリーフ敷石42個＋濃紺黒玄武岩＆ダイヤ稜線8芒星コンパス象嵌の発進デッキ
     const launchpadDeck = buildLaunchpadDeck(mats);
     stage1Group.add(launchpadDeck);
 
-    // 4. 有機的な豆型輪郭の池水面メッシュ（深さ属性 aWaterDepth 付き、y = 0.04m）
+    // 4. 豆型輪郭の池水面メッシュ
     const pondRadialRings = 12;
     const pondAngSegs = 64;
     const pondPositions = [0.0, 0.0, 0.0];
@@ -2417,7 +3726,6 @@
 
     for (let r = 1; r <= pondRadialRings; r++) {
       const rf = r / pondRadialRings;
-      // 浅瀬の透明度グラデーションを滑らかにするため外縁側を細密分割
       const rCurve = Math.sin(rf * Math.PI * 0.5);
       for (let a = 0; a <= pondAngSegs; a++) {
         const theta = ((a % pondAngSegs) / pondAngSegs) * Math.PI * 2.0;
@@ -2457,7 +3765,7 @@
     stage1Group.add(pondMesh);
     worldRefs.pondMesh = pondMesh;
 
-    // 5. 非対称根張り＋年輪断面の切り株4基 ＆ 木箱入りひまわり種燃料プロップ ＆ 吹き流し風見
+    // 5. 切り株4基 ＆ 補給木箱 ＆ 吹き流し風見
     const seedHuskGeom = createSunflowerSeedHuskGeometry();
 
     const stumpCoords = [
@@ -2478,20 +3786,20 @@
       bark.receiveShadow = true;
       sg.add(bark);
 
-      const top = new THREE.Mesh(createStumpTopCapGeometry(sc.seed, sc.lobes), mats.mat_wood_endgrain);
+      const top = new THREE.Mesh(createStumpTopCapGeometry(sc.seed), mats.mat_wood_endgrain);
       top.position.y = 1.242;
       top.receiveShadow = true;
       sg.add(top);
 
-      const ao = new THREE.Mesh(new THREE.PlaneGeometry(3.5, 3.5), mats.mat_contact_ao);
+      // 太陽光と逆方向へオフセットした濃い根元接触影AO
+      const ao = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 3.2), mats.mat_contact_ao);
       ao.rotation.x = -Math.PI * 0.5;
-      ao.position.y = 0.08;
+      ao.position.set(-0.32, 0.08, -0.12);
       sg.add(ao);
 
       stage1Group.add(sg);
     });
 
-    // 右手前切り株脇と左中景切り株脇の補給木箱（ひまわり種燃料プロップ入り）
     const crateRight = buildFuelSupplyCrate(mats, seedHuskGeom, 3);
     crateRight.position.set(6.05, getTerrainHeight(6.05, -3.55) - 0.02, -3.55);
     crateRight.rotation.y = -0.46;
@@ -2503,20 +3811,18 @@
     crateLeft.scale.setScalar(0.92);
     stage1Group.add(crateLeft);
 
-    // 発進台脇・小道沿いの吹き流し風見（高さ 2.4m）
     const windsock = buildWindsockPole(mats);
     windsock.root.position.set(5.15, getTerrainHeight(5.15, -2.15) - 0.02, -2.15);
     stage1Group.add(windsock.root);
     worldRefs.windsock = windsock;
 
-    // 6. 風車小屋（円筒UV石土台・木塔・張り出し軒円錐屋根・縦梁4本・奥まった暗い木製アーチ扉と小窓）
+    // 6. 風車小屋（新設リングAO ＋ 生成りアイボリー麻帆布 mat_sail_canvas ＋ 背面木製格子桟5本）
     const windmillGroup = new THREE.Group();
     const wmY = getTerrainHeight(14.5, -11.5);
     windmillGroup.position.set(14.5, wmY - 0.04, -11.5);
     windmillGroup.rotation.y = -0.42;
     stage1Group.add(windmillGroup);
 
-    // 中心UV破綻のない円筒石積み土台
     const wmBaseGeom = new THREE.CylinderGeometry(2.32, 2.68, 1.92, 32, 1);
     wmBaseGeom.translate(0, 0.96, 0);
     const wmBase = new THREE.Mesh(wmBaseGeom, mats.mat_stone_masonry);
@@ -2530,7 +3836,6 @@
     wmLedge.castShadow = true;
     windmillGroup.add(wmLedge);
 
-    // 石土台正面の奥まった暗い木製アーチ扉（明暗の暗部アンカー）
     const doorAssembly = new THREE.Group();
     doorAssembly.position.set(0.0, 0.0, 2.44);
     windmillGroup.add(doorAssembly);
@@ -2577,7 +3882,6 @@
     doorHandle.position.set(0.18, 0.62, 0.06);
     doorAssembly.add(doorHandle);
 
-    // 木塔本体（屋根と別メッシュに分離）
     const wmTowerGeom = new THREE.CylinderGeometry(1.52, 2.18, 4.95, 28, 1);
     wmTowerGeom.translate(0, 4.38, 0);
     const wmTower = new THREE.Mesh(wmTowerGeom, mats.mat_wood_bark);
@@ -2585,7 +3889,6 @@
     wmTower.receiveShadow = true;
     windmillGroup.add(wmTower);
 
-    // 木製の縦梁4本と中段胴縁リング
     for (let k = 0; k < 4; k++) {
       const ba = (k * 0.5 + 0.25) * Math.PI;
       const beamCurve = new THREE.CatmullRomCurve3([
@@ -2604,7 +3907,6 @@
     midBelt.castShadow = true;
     windmillGroup.add(midBelt);
 
-    // 上階の奥まった小窓（暗部アンカー）
     const winGroup = new THREE.Group();
     winGroup.position.set(0.0, 3.55, 1.94);
     winGroup.rotation.x = -0.13;
@@ -2618,15 +3920,12 @@
     winDark.position.z = -0.03;
     winGroup.add(winDark);
 
-    const winCrossV = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.54, 0.04), mats.mat_wood_frame);
-    const winCrossH = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.04, 0.04), mats.mat_wood_frame);
-    winGroup.add(winCrossV);
-    winGroup.add(winCrossH);
+    winGroup.add(new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.54, 0.04), mats.mat_wood_frame));
+    winGroup.add(new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.04, 0.04), mats.mat_wood_frame));
 
-    // 軒（のき）が大きく張り出した別メッシュの円錐シングル屋根＋暗い軒裏ソフィット
     const roofPts = [
       new THREE.Vector2(1.48, 6.72),
-      new THREE.Vector2(2.12, 6.70), // 張り出した軒先
+      new THREE.Vector2(2.12, 6.70),
       new THREE.Vector2(2.14, 6.82),
       new THREE.Vector2(1.22, 7.75),
       new THREE.Vector2(0.08, 8.78),
@@ -2646,12 +3945,13 @@
     roofFinial.position.y = 9.02;
     windmillGroup.add(roofFinial);
 
-    const wmAO = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 7.2), mats.mat_contact_ao);
+    // 風車石土台外周 (r=2.68m / 3.60m = 0.744) にぴたりと重なる濃いリング接触影AO
+    const wmAO = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 7.2), mats.mat_ring_ao);
     wmAO.rotation.x = -Math.PI * 0.5;
     wmAO.position.y = 0.07;
     windmillGroup.add(wmAO);
 
-    // 風車ローター
+    // 風車ローター（生成りアイボリー麻帆布 mat_sail_canvas ＋ 背面木製格子桟5本＋外枠縦桟）
     const windmillRotor = new THREE.Group();
     windmillRotor.position.set(0, 6.15, 1.82);
     windmillGroup.add(windmillRotor);
@@ -2662,36 +3962,56 @@
     windmillRotor.add(hub);
 
     const sailShape = new THREE.Shape();
-    sailShape.moveTo(-0.28, 0.45);
-    sailShape.lineTo(0.28, 0.45);
-    sailShape.lineTo(0.42, 3.85);
-    sailShape.lineTo(-0.22, 3.85);
+    sailShape.moveTo(-0.26, 0.52);
+    sailShape.lineTo(0.30, 0.52);
+    sailShape.lineTo(0.44, 3.86);
+    sailShape.lineTo(-0.20, 3.86);
     sailShape.closePath();
     const sailGeom = new THREE.ExtrudeGeometry(sailShape, {
-      depth: 0.04,
+      depth: 0.026,
       bevelEnabled: true,
-      bevelThickness: 0.015,
-      bevelSize: 0.015,
+      bevelThickness: 0.010,
+      bevelSize: 0.010,
       bevelSegments: 2
     });
+
+    // 帆布背面の木製格子桟（横木5本＋外枠縦桟1本）を合体したジオメトリ
+    const latticeParts = [];
+    const outerRail = new THREE.BoxGeometry(0.045, 3.40, 0.055);
+    outerRail.rotateZ(-0.04);
+    outerRail.translate(0.48, 2.19, 0.01);
+    latticeParts.push(outerRail);
+    for (let s = 0; s < 5; s++) {
+      const sy = 0.68 + s * 0.76;
+      const slatW = lerp(0.64, 0.72, s / 4);
+      const slat = new THREE.BoxGeometry(slatW, 0.048, 0.055);
+      slat.translate(0.16 + (s / 4) * 0.04, sy, 0.01);
+      latticeParts.push(slat);
+    }
+    const sailLatticeGeom = mergeGeometries(latticeParts);
 
     for (let b = 0; b < 4; b++) {
       const bladePivot = new THREE.Group();
       bladePivot.rotation.z = (b / 4) * Math.PI * 2;
-      const spar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.085, 3.95, 12), mats.mat_wood_frame);
-      spar.position.y = 1.98;
+      const spar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.085, 3.98, 12), mats.mat_wood_frame);
+      spar.position.y = 1.99;
       spar.castShadow = true;
       bladePivot.add(spar);
 
-      const sail = new THREE.Mesh(sailGeom, mats.mat_fabric_strap);
-      sail.position.set(0.12, 0, 0.03);
+      const lattice = new THREE.Mesh(sailLatticeGeom, mats.mat_wood_frame);
+      lattice.castShadow = true;
+      bladePivot.add(lattice);
+
+      const sail = new THREE.Mesh(sailGeom, mats.mat_sail_canvas);
+      sail.position.set(0.12, 0, 0.036);
       sail.castShadow = true;
+      sail.receiveShadow = true;
       bladePivot.add(sail);
       windmillRotor.add(bladePivot);
     }
 
     // =========================================================================
-    // InstancedMesh 群による自然生態系・3樹種森・3形状岩組み・3パーツ野花・草タフト
+    // InstancedMesh 群：草タフト・ガマ・野花・自然岩・3アーキタイプ広葉樹＋葉房カード・6段針葉樹・低木・前景フレーミング
     // =========================================================================
     const dummy = new THREE.Object3D();
     const upVec = new THREE.Vector3(0, 1, 0);
@@ -2700,18 +4020,34 @@
     const qYaw = new THREE.Quaternion();
     const instColor = new THREE.Color();
 
-    // (1) 5枚束の立体草タフト群（320束＝計1,600ブレード、地形法線追従）
+    // 太陽逆方向 (-25, -9.2) => 正規化 (-0.938, -0.346)、仕様通り (-0.78, -0.29) 方向オフセット＆ 1.35:1 楕円伸長角
+    const shadowAzimuth = Math.atan2(-9.2, -25.0);
+
+    function setDirectionalAOMatrix(targetInst, idx, wx, wy, wz, radiusScale) {
+      getTerrainNormal(wx, wz, nVec);
+      qAlign.setFromUnitVectors(upVec, nVec);
+      qYaw.setFromAxisAngle(upVec, -shadowAzimuth);
+      const offDist = radiusScale * 0.22;
+      dummy.position.set(wx - 0.78 * offDist, wy, wz - 0.29 * offDist);
+      dummy.quaternion.copy(qAlign).multiply(qYaw);
+      dummy.rotateX(-Math.PI * 0.5);
+      dummy.scale.set(radiusScale * 1.35, radiusScale * 1.0, 1.0);
+      dummy.updateMatrix();
+      targetInst.setMatrixAt(idx, dummy.matrix);
+    }
+
+    // (1) 5枚束立体草タフト（320束）
     const grassTuftGeom = createGrassTuftGeometry();
     const grassTuftCount = 320;
     const grassInst = new THREE.InstancedMesh(grassTuftGeom, mats.mat_foliage_leaf, grassTuftCount);
     grassInst.castShadow = false;
     grassInst.receiveShadow = true;
+    grassInst.frustumCulled = false;
 
     let placedGrass = 0;
     let gSeed = 1;
     while (placedGrass < grassTuftCount && gSeed < 4000) {
       gSeed++;
-      // 切り株周り・池の周囲・丘の斜面に自然な粗密を作るクラスタ分布
       let gx, gz;
       if (placedGrass < 90) {
         const anchorIdx = placedGrass % 6;
@@ -2737,7 +4073,6 @@
         gz = Math.sin(a) * rad;
       }
 
-      // 発進デッキ上・小道中央・池水中・風車土台内部は避ける
       if (Math.hypot(gx, gz) < 4.05) continue;
       if (getMinPathDistance(gx, gz) < 0.92) continue;
       if (getPondNormalizedDist(gx, gz) < 1.03) continue;
@@ -2755,7 +4090,7 @@
       grassInst.setMatrixAt(placedGrass, dummy.matrix);
 
       const hueShift = hash1(gSeed * 37.9);
-      instColor.setHSL(0.24 + hueShift * 0.05, 0.48 + hueShift * 0.16, 0.42 + hueShift * 0.16);
+      instColor.setHSL(0.23 + hueShift * 0.06, 0.46 + hueShift * 0.16, 0.36 + hueShift * 0.16);
       grassInst.setColorAt(placedGrass, instColor);
       placedGrass++;
     }
@@ -2763,7 +4098,7 @@
     grassInst.instanceColor.needsUpdate = true;
     stage1Group.add(grassInst);
 
-    // (2) 池畔のガマ・葦（18株：奥岸〜左岸の水際に配置）
+    // (2) 池畔のガマ（18株）
     const cattailGeoms = createCattailGeometries();
     const cattailCount = 18;
     const cattailLeafInst = new THREE.InstancedMesh(cattailGeoms.leafGeom, mats.mat_foliage_leaf, cattailCount);
@@ -2771,6 +4106,8 @@
     cattailLeafInst.castShadow = true;
     cattailLeafInst.receiveShadow = true;
     cattailHeadInst.castShadow = true;
+    cattailLeafInst.frustumCulled = false;
+    cattailHeadInst.frustumCulled = false;
 
     const cattailClusters = [-2.55, -2.10, -1.62, 2.55, 2.95, 0.65];
     for (let i = 0; i < cattailCount; i++) {
@@ -2788,7 +4125,7 @@
       cattailLeafInst.setMatrixAt(i, dummy.matrix);
       cattailHeadInst.setMatrixAt(i, dummy.matrix);
 
-      instColor.setRGB(0.68 + hash1(i * 5.3) * 0.16, 0.86 + hash1(i * 9.7) * 0.12, 0.54);
+      instColor.setRGB(0.62 + hash1(i * 5.3) * 0.16, 0.82 + hash1(i * 9.7) * 0.12, 0.48);
       cattailLeafInst.setColorAt(i, instColor);
     }
     cattailLeafInst.instanceMatrix.needsUpdate = true;
@@ -2797,31 +4134,35 @@
     stage1Group.add(cattailLeafInst);
     stage1Group.add(cattailHeadInst);
 
-    // (3) 立体3パーツ野花クラスター（110株・16箇所の自然群落・3色・すべて地形に完全接地）
+    // (3) 立体3パーツ野花クラスター（126株：カメラ手前の左右前景群落を追加）
     const wfGeoms = createWildflowerGeometries();
-    const flowerCount = 110;
+    const flowerCount = 126;
     const flowerStemInst = new THREE.InstancedMesh(wfGeoms.stemGeom, mats.mat_foliage_leaf, flowerCount);
     const flowerCorollaInst = new THREE.InstancedMesh(wfGeoms.corollaGeom, mats.mat_flower_petal, flowerCount);
     const flowerCenterInst = new THREE.InstancedMesh(wfGeoms.centerGeom, mats.mat_fuel_liquid, flowerCount);
     flowerCorollaInst.castShadow = false;
     flowerCorollaInst.receiveShadow = true;
     flowerStemInst.receiveShadow = true;
+    flowerStemInst.frustumCulled = false;
+    flowerCorollaInst.frustumCulled = false;
+    flowerCenterInst.frustumCulled = false;
 
     const flowerClusterCenters = [
       [5.4, -0.9], [8.3, -3.1], [6.8, -5.6], [10.4, -5.0],
       [-4.9, 1.4], [-7.8, 2.4], [-5.9, 4.7], [-6.2, -3.5],
       [-8.4, -1.6], [-13.8, -1.1], [3.8, 3.6], [-3.2, -4.6],
-      [11.2, 3.4], [12.9, -8.2], [-14.2, 4.4], [1.6, -5.4]
+      [11.2, 3.4], [12.9, -8.2], [-14.2, 4.4], [1.6, -5.4],
+      [-3.4, 5.7], [4.4, 5.8] // 前景左右フレーミング群落
     ];
-    const colDaisy = new THREE.Color(0xfff2d4);    // デイジー暖白 (45%)
-    const colDandelion = new THREE.Color(0xf6b92d);// たんぽぽ黄金 (35%)
-    const colClover = new THREE.Color(0xee7874);   // クローバー珊瑚ピンク (20%)
+    const colDaisy = new THREE.Color(0xfff2d4);
+    const colDandelion = new THREE.Color(0xf6b92d);
+    const colClover = new THREE.Color(0xee7874);
 
     for (let i = 0; i < flowerCount; i++) {
       const cIdx = i % flowerClusterCenters.length;
       const cc = flowerClusterCenters[cIdx];
       const ang = hash1(i * 17.3 + 3.0) * Math.PI * 2.0;
-      const rad = 0.25 + Math.pow(hash1(i * 23.9 + 5.0), 0.75) * 1.65;
+      const rad = 0.25 + Math.pow(hash1(i * 23.9 + 5.0), 0.75) * 1.45;
       let fx = cc[0] + Math.cos(ang) * rad;
       let fz = cc[1] + Math.sin(ang) * rad;
 
@@ -2840,7 +4181,7 @@
 
       dummy.position.set(fx, fy - 0.015, fz);
       dummy.quaternion.copy(qAlign).multiply(qYaw);
-      const fs = 0.78 + hash1(i * 41.7) * 0.46;
+      const fs = 0.78 + hash1(i * 41.7) * 0.48;
       dummy.scale.setScalar(fs);
       dummy.updateMatrix();
 
@@ -2848,18 +4189,13 @@
       flowerCorollaInst.setMatrixAt(i, dummy.matrix);
       flowerCenterInst.setMatrixAt(i, dummy.matrix);
 
-      // 群落ごとに主色を持たせつつブレンドして45% / 35% / 20% に配分
       const pick = ((i * 7 + cIdx * 3) % 20) / 20.0;
-      if (pick < 0.45) {
-        instColor.copy(colDaisy);
-      } else if (pick < 0.80) {
-        instColor.copy(colDandelion);
-      } else {
-        instColor.copy(colClover);
-      }
+      if (pick < 0.45) instColor.copy(colDaisy);
+      else if (pick < 0.80) instColor.copy(colDandelion);
+      else instColor.copy(colClover);
       flowerCorollaInst.setColorAt(i, instColor);
 
-      instColor.setRGB(0.62 + hash1(i * 11.1) * 0.16, 0.88 + hash1(i * 13.7) * 0.10, 0.46);
+      instColor.setRGB(0.56 + hash1(i * 11.1) * 0.16, 0.82 + hash1(i * 13.7) * 0.10, 0.42);
       flowerStemInst.setColorAt(i, instColor);
     }
     flowerStemInst.instanceMatrix.needsUpdate = true;
@@ -2871,31 +4207,29 @@
     stage1Group.add(flowerCorollaInst);
     stage1Group.add(flowerCenterInst);
 
-    // (4) 自然岩3形状クラスター（計72個、mat_natural_rock、池の粗密石組み＋親岩1＆子岩2〜3の草原岩組み）
+    // (4) 自然岩3形状クラスター（72個 ＋ 太陽光逆方向オフセット＆楕円伸長接触影AO）
     const rockGeoms = createNaturalRockGeometries();
-    const rockCounts = [26, 24, 22]; // 計72個
+    const rockCounts = [26, 24, 22];
     const rockInsts = rockGeoms.map(function (rg, idx) {
       const im = new THREE.InstancedMesh(rg, mats.mat_natural_rock, rockCounts[idx]);
       im.castShadow = true;
       im.receiveShadow = true;
+      im.frustumCulled = false;
       return im;
     });
-    const rockAOInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.6, 1.6), mats.mat_contact_ao, 72);
+    const rockAOInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(1.75, 1.75), mats.mat_contact_ao, 72);
 
     const rockPalette = [
-      new THREE.Color(0x9e9486), // 砂岩暖灰
-      new THREE.Color(0x6c7580), // 青灰スレート
-      new THREE.Color(0x76866e)  // 苔花崗岩
+      new THREE.Color(0x9e9486),
+      new THREE.Color(0x6c7580),
+      new THREE.Color(0x76866e)
     ];
 
     const rockPlacements = [];
-
-    // ① 池の縁の粗密石組み（26個：全周均一ではなく約65%を4つの自然な岩群で囲み、一部は浅瀬水底にも沈める）
     const pondRockArcs = [-1.05, -0.35, 0.42, 1.35, 2.05, -2.85];
     for (let i = 0; i < 26; i++) {
       const arcCenter = pondRockArcs[i % pondRockArcs.length];
       const theta = arcCenter + (hash1(i * 13.7) - 0.5) * 0.48;
-      // うち5個は浅瀬の水底（uPond = 0.72..0.88）に沈めて水面の透け感を際立たせる
       const uRad = (i % 5 === 0) ? (0.74 + hash1(i * 7.3) * 0.14) : (0.98 + hash1(i * 19.3) * 0.10);
       const pr = getPondRadiusAtAngle(theta) * uRad;
       const rx = POND_CENTER_X + Math.cos(theta) * pr;
@@ -2904,7 +4238,6 @@
       rockPlacements.push({ type: 0, x: rx, z: rz, s: rs, pal: i % 3, submerged: i % 5 === 0 });
     }
 
-    // ② 草原・丘斜面の層状露頭岩クラスター（24個：親岩1＋子岩2〜3の6組）
     const outcropAnchors = [
       [10.2, -1.2], [-10.8, 1.6], [17.5, -4.8], [-19.2, -3.5], [7.8, 8.6], [-11.5, -15.8]
     ];
@@ -2921,7 +4254,6 @@
       }
     }
 
-    // ③ 小道脇・切り株脇・風車石垣脇の苔むした小石（22個）
     const cobbleSpots = [
       [4.9, 0.5], [6.6, -1.2], [8.5, -4.8], [12.1, -10.3], [16.8, -10.2],
       [-4.1, 2.5], [-7.5, 4.1], [-16.6, 5.1], [12.8, 4.5], [-3.8, -2.9], [2.4, -4.4]
@@ -2951,55 +4283,55 @@
       dummy.updateMatrix();
       rockInsts[rp.type].setMatrixAt(localIdx, dummy.matrix);
 
-      const shade = 0.88 + hash1(i * 29.1) * 0.24;
+      const shade = 0.86 + hash1(i * 29.1) * 0.26;
       instColor.copy(rockPalette[rp.pal]).multiplyScalar(shade);
       rockInsts[rp.type].setColorAt(localIdx, instColor);
 
-      getTerrainNormal(rp.x, rp.z, nVec);
-      qAlign.setFromUnitVectors(upVec, nVec);
-      dummy.position.set(rp.x, rp.submerged ? -999.0 : ty + 0.02, rp.z);
-      dummy.quaternion.copy(qAlign);
-      dummy.rotateX(-Math.PI * 0.5);
-      dummy.scale.setScalar(rp.s * 1.25);
-      dummy.updateMatrix();
-      rockAOInst.setMatrixAt(i, dummy.matrix);
+      if (rp.submerged) {
+        dummy.position.set(rp.x, -999.0, rp.z);
+        dummy.scale.setScalar(0.01);
+        dummy.updateMatrix();
+        rockAOInst.setMatrixAt(i, dummy.matrix);
+      } else {
+        setDirectionalAOMatrix(rockAOInst, i, rp.x, ty + 0.022, rp.z, rp.s * 1.22);
+      }
     }
     rockInsts.forEach(function (im) {
       im.instanceMatrix.needsUpdate = true;
       im.instanceColor.needsUpdate = true;
       stage1Group.add(im);
     });
+    rockAOInst.frustumCulled = false;
     rockAOInst.instanceMatrix.needsUpdate = true;
     stage1Group.add(rockAOInst);
 
-    // (5) 3樹種×3奥行き帯の森づくり（ロリポップ複製木の全廃）
-    // 中央の発進〜上昇視界コリドー（|x| < 10.5m, z > -42m およびカメラ手前 |x| < 8m, z > 0）を開けて非対称グローブ配置
+    // (4b) カメラ手前の前景フレーミング構築（左右下隅の木杭＆麻ロープ柵・苔境界石・シダ＆ススキ穂束）
+    const fernGeom = createForegroundFernGeometry();
+    buildForegroundFraming(stage1Group, mats, rockGeoms, fernGeom);
+
+    // (5) 3アーキタイプ広葉樹（各6本＝計18本＋外縁葉房カード）＋ 6段非対称針葉樹（20本）＋ 8房低木（26株＋葉房カード）
     const treeGeoms = createTreeGeometries();
 
-    // 樹種① 枝分かれ5房広葉樹（18本：近中景 r=17〜26m ＆ 中景丘陵 r=28〜48m の左右グローブ）
+    // 第4引数にアーキタイプ (0:横に張る大樹A, 1:段状抜け樹B, 2:双幹傾き樹C) を指定し隣接木のシルエット重複をゼロにする
     const broadleafCoords = [
-      [-17.8, -13.5, 1.05], [-21.5, -7.2, 0.94], [-19.2, 2.8, 1.12], [-24.6, -18.5, 1.18],
-      [19.8, -6.2, 1.02],   [22.4, -15.8, 1.14], [17.6, 3.2, 0.92],  [24.8, -1.5, 1.08],
-      [-31.5, -26.0, 1.22], [-36.0, -11.5, 1.15],[-28.4, 12.5, 1.06],[-14.5, -45.5, 1.26],
-      [30.5, -24.5, 1.20],  [35.2, -10.8, 1.10], [27.8, 11.8, 0.98], [15.8, -46.8, 1.24],
-      [-46.0, -36.0, 1.32], [44.5, -38.5, 1.28]
+      // アーキタイプA (6本：左端前景主役大樹 [-19.2, 2.8] を含む)
+      [-19.2, 2.8, 1.14, 0],  [22.4, -15.8, 1.16, 0], [-24.6, -18.5, 1.18, 0],
+      [30.5, -24.5, 1.22, 0], [-36.0, -11.5, 1.16, 0],[15.8, -46.8, 1.25, 0],
+      // アーキタイプB (6本：段の間から向こうの山や空が覗く)
+      [-21.5, -7.2, 0.98, 1], [19.8, -6.2, 1.04, 1],  [-31.5, -26.0, 1.24, 1],
+      [35.2, -10.8, 1.12, 1], [-14.5, -45.5, 1.28, 1],[44.5, -38.5, 1.30, 1],
+      // アーキタイプC (6本：野原の双幹株立ち樹)
+      [-17.8, -13.5, 1.06, 2],[17.6, 3.2, 0.94, 2],   [24.8, -1.5, 1.08, 2],
+      [-28.4, 12.5, 1.06, 2], [27.8, 11.8, 0.98, 2],  [-46.0, -36.0, 1.32, 2]
     ];
-    const blCount = broadleafCoords.length; // 18
-    const blTrunkInst = new THREE.InstancedMesh(treeGeoms.broadleafTrunkGeom, mats.mat_wood_bark, blCount);
-    const blCrownInst = new THREE.InstancedMesh(treeGeoms.broadleafCrownGeom, mats.mat_foliage_leaf, blCount);
-    blTrunkInst.castShadow = true;
-    blTrunkInst.receiveShadow = true;
-    blCrownInst.castShadow = true;
-    blCrownInst.receiveShadow = true;
 
     const blColors = [
-      new THREE.Color(0x2c6e31), // 深森緑
-      new THREE.Color(0x4d9434), // 中間若葉緑
-      new THREE.Color(0x6eb038), // 陽だまり若葉色
-      new THREE.Color(0x86ad34)  // 暖黄緑
+      new THREE.Color(0x5d8e46), // 深森緑（テクスチャ自体が豊富な明暗を持つため乗算ティントは自然な葉色域に設定）
+      new THREE.Color(0x76a84c), // 若葉緑
+      new THREE.Color(0x8ab852), // 陽だまり新緑
+      new THREE.Color(0x98b24a)  // 暖オリーブ緑
     ];
 
-    // 樹種② 4段スカラップ針葉樹（20本：中景丘陵〜遠景山裾 r=28〜86m、地平線の単調さを縦シルエットで破る）
     const coniferCoords = [
       [-26.5, -22.5, 0.96], [-33.0, -31.5, 1.14], [-41.5, -20.0, 1.08], [-23.5, -36.5, 1.02],
       [26.8, -20.5, 0.98],  [33.5, -30.0, 1.16],  [40.5, -18.5, 1.05],  [23.2, -35.8, 1.04],
@@ -3007,46 +4339,87 @@
       [-38.5, -52.0, 1.34], [37.5, -50.5, 1.32],  [-56.0, -28.0, 1.26], [55.0, -26.5, 1.25],
       [-64.0, -58.0, 1.42], [-28.0, -76.0, 1.38], [26.5, -78.0, 1.40],  [62.0, -56.0, 1.36]
     ];
-    const cfCount = coniferCoords.length; // 20
+    const cfCount = coniferCoords.length;
+
+    const totalTallTrees = broadleafCoords.length + cfCount;
+    const treeAOInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(5.4, 5.4), mats.mat_contact_ao, totalTallTrees);
+    let aoTreeIdx = 0;
+
+    // 3種の広葉樹アーキタイプそれぞれに幹・凹凸塊・切り抜き葉房カード InstancedMesh を生成
+    for (let archIdx = 0; archIdx < 3; archIdx++) {
+      const arch = treeGeoms.broadleafArchetypes[archIdx];
+      const subset = broadleafCoords.filter(function (item) { return item[3] === archIdx; });
+      const subCount = subset.length;
+
+      const tInst = new THREE.InstancedMesh(arch.trunkGeom, mats.mat_wood_bark, subCount);
+      const cInst = new THREE.InstancedMesh(arch.crownGeom, mats.mat_tree_canopy, subCount);
+      const cardInst = new THREE.InstancedMesh(arch.cardGeom, mats.mat_tree_leaf_card, subCount);
+
+      tInst.castShadow = true;
+      tInst.receiveShadow = true;
+      cInst.castShadow = true;
+      cInst.receiveShadow = true;
+      cardInst.castShadow = true;
+      cardInst.receiveShadow = true;
+      cardInst.customDepthMaterial = mats._leafCardDepthMaterial;
+      tInst.frustumCulled = false;
+      cInst.frustumCulled = false;
+      cardInst.frustumCulled = false;
+
+      for (let i = 0; i < subCount; i++) {
+        const tc = subset[i];
+        const ty = getTerrainHeight(tc[0], tc[1]);
+        const ts = tc[2];
+        const seedI = archIdx * 10 + i;
+
+        dummy.position.set(tc[0], ty - 0.12, tc[1]);
+        dummy.rotation.set(
+          (hash1(seedI * 7.7) - 0.5) * 0.07,
+          seedI * 1.93 + archIdx * 0.8,
+          (hash1(seedI * 11.3) - 0.5) * 0.07
+        );
+        dummy.scale.set(
+          ts * (0.94 + hash1(seedI * 5.1) * 0.14),
+          ts * (0.93 + hash1(seedI * 8.9) * 0.16),
+          ts * (0.94 + hash1(seedI * 12.3) * 0.14)
+        );
+        dummy.updateMatrix();
+
+        tInst.setMatrixAt(i, dummy.matrix);
+        cInst.setMatrixAt(i, dummy.matrix);
+        cardInst.setMatrixAt(i, dummy.matrix);
+
+        instColor.copy(blColors[(seedI + archIdx) % blColors.length]).multiplyScalar(0.92 + hash1(seedI * 17.1) * 0.18);
+        cInst.setColorAt(i, instColor);
+        cardInst.setColorAt(i, instColor);
+
+        setDirectionalAOMatrix(treeAOInst, aoTreeIdx++, tc[0], ty + 0.045, tc[1], ts * 1.18);
+      }
+
+      tInst.instanceMatrix.needsUpdate = true;
+      cInst.instanceMatrix.needsUpdate = true;
+      cInst.instanceColor.needsUpdate = true;
+      cardInst.instanceMatrix.needsUpdate = true;
+      cardInst.instanceColor.needsUpdate = true;
+
+      stage1Group.add(tInst);
+      stage1Group.add(cInst);
+      stage1Group.add(cardInst);
+    }
+
+    // 6段非対称針葉樹（mat_tree_canopy を割り当て）
     const cfTrunkInst = new THREE.InstancedMesh(treeGeoms.coniferTrunkGeom, mats.mat_wood_bark, cfCount);
-    const cfCrownInst = new THREE.InstancedMesh(treeGeoms.coniferCrownGeom, mats.mat_foliage_leaf, cfCount);
+    const cfCrownInst = new THREE.InstancedMesh(treeGeoms.coniferCrownGeom, mats.mat_tree_canopy, cfCount);
     cfTrunkInst.castShadow = true;
+    cfTrunkInst.receiveShadow = true;
     cfCrownInst.castShadow = true;
     cfCrownInst.receiveShadow = true;
 
     const cfColors = [
-      new THREE.Color(0x1d5035),
-      new THREE.Color(0x255e3d),
-      new THREE.Color(0x316d45)
+      new THREE.Color(0x3f7050),
+      new THREE.Color(0x4b805c),
+      new THREE.Color(0x588e64)
     ];
-
-    const totalTallTrees = blCount + cfCount;
-    const treeAOInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(4.8, 4.8), mats.mat_contact_ao, totalTallTrees);
-
-    for (let i = 0; i < blCount; i++) {
-      const tc = broadleafCoords[i];
-      const ty = getTerrainHeight(tc[0], tc[1]);
-      const ts = tc[2];
-
-      dummy.position.set(tc[0], ty - 0.12, tc[1]);
-      dummy.rotation.set((hash1(i * 7.7) - 0.5) * 0.06, i * 1.85, (hash1(i * 11.3) - 0.5) * 0.06);
-      dummy.scale.setScalar(ts);
-      dummy.updateMatrix();
-      blTrunkInst.setMatrixAt(i, dummy.matrix);
-      blCrownInst.setMatrixAt(i, dummy.matrix);
-
-      instColor.copy(blColors[i % blColors.length]).multiplyScalar(0.92 + hash1(i * 17.1) * 0.16);
-      blCrownInst.setColorAt(i, instColor);
-
-      getTerrainNormal(tc[0], tc[1], nVec);
-      qAlign.setFromUnitVectors(upVec, nVec);
-      dummy.position.set(tc[0], ty + 0.04, tc[1]);
-      dummy.quaternion.copy(qAlign);
-      dummy.rotateX(-Math.PI * 0.5);
-      dummy.scale.setScalar(ts * 1.12);
-      dummy.updateMatrix();
-      treeAOInst.setMatrixAt(i, dummy.matrix);
-    }
 
     for (let i = 0; i < cfCount; i++) {
       const tc = coniferCoords[i];
@@ -3054,8 +4427,8 @@
       const ts = tc[2];
 
       dummy.position.set(tc[0], ty - 0.12, tc[1]);
-      dummy.rotation.set(0, i * 2.1, 0);
-      dummy.scale.set(ts, ts * (0.95 + hash1(i * 13.9) * 0.22), ts);
+      dummy.rotation.set((hash1(i * 4.3) - 0.5) * 0.05, i * 2.15, (hash1(i * 9.1) - 0.5) * 0.05);
+      dummy.scale.set(ts, ts * (0.94 + hash1(i * 13.9) * 0.24), ts);
       dummy.updateMatrix();
       cfTrunkInst.setMatrixAt(i, dummy.matrix);
       cfCrownInst.setMatrixAt(i, dummy.matrix);
@@ -3063,30 +4436,21 @@
       instColor.copy(cfColors[i % cfColors.length]).multiplyScalar(0.90 + hash1(i * 19.7) * 0.18);
       cfCrownInst.setColorAt(i, instColor);
 
-      getTerrainNormal(tc[0], tc[1], nVec);
-      qAlign.setFromUnitVectors(upVec, nVec);
-      dummy.position.set(tc[0], ty + 0.04, tc[1]);
-      dummy.quaternion.copy(qAlign);
-      dummy.rotateX(-Math.PI * 0.5);
-      dummy.scale.setScalar(ts * 0.92);
-      dummy.updateMatrix();
-      treeAOInst.setMatrixAt(blCount + i, dummy.matrix);
+      setDirectionalAOMatrix(treeAOInst, aoTreeIdx++, tc[0], ty + 0.045, tc[1], ts * 0.96);
     }
 
-    blTrunkInst.instanceMatrix.needsUpdate = true;
-    blCrownInst.instanceMatrix.needsUpdate = true;
-    blCrownInst.instanceColor.needsUpdate = true;
     cfTrunkInst.instanceMatrix.needsUpdate = true;
     cfCrownInst.instanceMatrix.needsUpdate = true;
     cfCrownInst.instanceColor.needsUpdate = true;
+    cfTrunkInst.frustumCulled = false;
+    cfCrownInst.frustumCulled = false;
+    treeAOInst.frustumCulled = false;
     treeAOInst.instanceMatrix.needsUpdate = true;
-    stage1Group.add(blTrunkInst);
-    stage1Group.add(blCrownInst);
     stage1Group.add(cfTrunkInst);
     stage1Group.add(cfCrownInst);
     stage1Group.add(treeAOInst);
 
-    // 樹種③ 3房の低木ブッシュ（26株：大木の根元・風車石土台脇・池の背後・切り株周辺に添える）
+    // 8房低木ブッシュ＋外縁切り抜き葉房カード（26株、mat_tree_canopy & mat_tree_leaf_card）
     const bushCoords = [
       [12.1, -12.8, 1.05], [17.1, -12.6, 1.15], [16.2, -9.2, 0.88],
       [-15.8, -12.4, 1.12], [-18.9, -9.6, 0.96], [-11.2, -14.5, 1.08],
@@ -3097,42 +4461,48 @@
       [-17.8, 3.9, 0.95], [23.6, -2.6, 1.04], [-13.2, -43.8, 1.20], [14.4, -44.6, 1.18],
       [-7.2, -14.2, 0.86], [9.6, -14.8, 0.90]
     ];
-    const bushCount = bushCoords.length; // 26
-    const bushInst = new THREE.InstancedMesh(treeGeoms.bushGeom, mats.mat_foliage_leaf, bushCount);
-    const bushAOInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.2, 2.2), mats.mat_contact_ao, bushCount);
+    const bushCount = bushCoords.length;
+    const bushInst = new THREE.InstancedMesh(treeGeoms.bushGeom, mats.mat_tree_canopy, bushCount);
+    const bushCardInst = new THREE.InstancedMesh(treeGeoms.bushCardGeom, mats.mat_tree_leaf_card, bushCount);
+    const bushAOInst = new THREE.InstancedMesh(new THREE.PlaneGeometry(2.5, 2.5), mats.mat_contact_ao, bushCount);
+
     bushInst.castShadow = true;
     bushInst.receiveShadow = true;
+    bushCardInst.castShadow = true;
+    bushCardInst.receiveShadow = true;
+    bushCardInst.customDepthMaterial = mats._leafCardDepthMaterial;
+    bushInst.frustumCulled = false;
+    bushCardInst.frustumCulled = false;
+    bushAOInst.frustumCulled = false;
 
     for (let i = 0; i < bushCount; i++) {
       const bc = bushCoords[i];
       const by = getTerrainHeight(bc[0], bc[1]);
       const bs = bc[2];
 
-      dummy.position.set(bc[0], by - 0.06, bc[1]);
+      dummy.position.set(bc[0], by - 0.05, bc[1]);
       dummy.rotation.set(0, i * 2.3, 0);
       dummy.scale.setScalar(bs);
       dummy.updateMatrix();
       bushInst.setMatrixAt(i, dummy.matrix);
+      bushCardInst.setMatrixAt(i, dummy.matrix);
 
-      instColor.copy(blColors[(i + 1) % blColors.length]).multiplyScalar(0.88 + hash1(i * 23.3) * 0.20);
+      instColor.copy(blColors[(i + 1) % blColors.length]).multiplyScalar(0.88 + hash1(i * 23.3) * 0.22);
       bushInst.setColorAt(i, instColor);
+      bushCardInst.setColorAt(i, instColor);
 
-      getTerrainNormal(bc[0], bc[1], nVec);
-      qAlign.setFromUnitVectors(upVec, nVec);
-      dummy.position.set(bc[0], by + 0.03, bc[1]);
-      dummy.quaternion.copy(qAlign);
-      dummy.rotateX(-Math.PI * 0.5);
-      dummy.scale.setScalar(bs);
-      dummy.updateMatrix();
-      bushAOInst.setMatrixAt(i, dummy.matrix);
+      setDirectionalAOMatrix(bushAOInst, i, bc[0], by + 0.032, bc[1], bs * 1.05);
     }
     bushInst.instanceMatrix.needsUpdate = true;
     bushInst.instanceColor.needsUpdate = true;
+    bushCardInst.instanceMatrix.needsUpdate = true;
+    bushCardInst.instanceColor.needsUpdate = true;
     bushAOInst.instanceMatrix.needsUpdate = true;
     stage1Group.add(bushInst);
+    stage1Group.add(bushCardInst);
     stage1Group.add(bushAOInst);
 
-    // (6) 舞うたんぽぽ綿毛（72個）＆ 6羽の丸い小鳥（安心感のある世界観）
+    // (6) 舞うたんぽぽ綿毛（72個）＆ 6羽の小鳥（翼に専用羽毛 mat_bird_feather を適用）
     const fluffCount = 72;
     const fluffInst = new THREE.InstancedMesh(new THREE.SphereGeometry(0.095, 12, 10), mats.mat_flower_petal, fluffCount);
     const fluffSeeds = [];
@@ -3147,6 +4517,7 @@
       });
       fluffInst.setColorAt(i, cFluff);
     }
+    fluffInst.frustumCulled = false;
     fluffInst.instanceColor.needsUpdate = true;
     stage1Group.add(fluffInst);
     worldRefs.fluffInst = fluffInst;
@@ -3167,15 +4538,22 @@
       beak.position.z = 0.34;
       bg.add(beak);
 
-      const lw = new THREE.Mesh(wingGeom, mats.mat_fabric_strap);
-      lw.scale.set(1.3, 0.18, 0.65);
+      const lw = new THREE.Mesh(wingGeom, mats.mat_bird_feather);
+      lw.scale.set(1.32, 0.16, 0.68);
       lw.position.set(-0.24, 0.05, 0.0);
+      lw.castShadow = true;
       bg.add(lw);
 
-      const rw = new THREE.Mesh(wingGeom, mats.mat_fabric_strap);
-      rw.scale.set(1.3, 0.18, 0.65);
+      const rw = new THREE.Mesh(wingGeom, mats.mat_bird_feather);
+      rw.scale.set(1.32, 0.16, 0.68);
       rw.position.set(0.24, 0.05, 0.0);
+      rw.castShadow = true;
       bg.add(rw);
+
+      const tailFeather = new THREE.Mesh(wingGeom, mats.mat_bird_feather);
+      tailFeather.scale.set(0.45, 0.14, 0.85);
+      tailFeather.position.set(0.0, 0.04, -0.34);
+      bg.add(tailFeather);
 
       scene.add(bg);
       birds.push({
@@ -3191,46 +4569,66 @@
     worldRefs.birds = birds;
 
     // =========================================================================
-    // 第2段階：彫塑的な立体積雲レイヤー ＆ 開始画角の遠景入道雲バンク18個 ＆ 積層システム
+    // 第2段階：5種の複合積雲クラスター ＆ 3奥行き層×非対称入道雲マッシフ ＆ 18クラスター突破雲海シェルフ ＆ 浮遊岩礁7基
     // =========================================================================
     const cloudGroup = new THREE.Group();
     scene.add(cloudGroup);
 
-    const cumulusGeoms = createCumulusCloudGeometries();
+    const cumulusGeoms = createCumulusCloudGeometries(); // 5バリエーション複合積雲
 
+    // 突破対象の8層雲レイヤー：均一10個リングを全廃し、大小差（0.65m..2.65m）と上下段差（-0.8..+1.9m）を持つ18個の非対称雲海シェルフへ刷新
     const cloudLayerVisuals = stateEngine.cloudLayers.map(function (cl, idx) {
       const ringGroup = new THREE.Group();
       ringGroup.position.set(cl.centerX, cl.altitude, 0);
       const puffs = [];
-      const puffCount = 10;
+      const puffCount = 18;
+
       for (let p = 0; p < puffCount; p++) {
-        const a = (p / puffCount) * Math.PI * 2;
-        const pm = new THREE.Mesh(cumulusGeoms[(idx + p) % 3], mats.mat_cloud_puff);
-        const rx = Math.cos(a) * 3.85;
-        const rz = Math.sin(a) * 2.25;
-        pm.position.set(rx, Math.sin(p * 1.7) * 0.24, rz);
-        pm.rotation.y = a + p * 0.7;
-        const sx = 1.18 + (p % 3) * 0.26;
-        const sy = 0.78 + (p % 2) * 0.20;
-        pm.scale.set(sx, sy, sx * 0.94);
-        pm.castShadow = true;
+        const sA = hash1(idx * 31.7 + p * 7.3);
+        const sB = hash1(idx * 43.1 + p * 11.9);
+        const sC = hash1(idx * 59.3 + p * 17.1);
+
+        // 等角度配置を崩す角度ジッターと内外2重シェルフ構造
+        const a = (p / puffCount) * Math.PI * 2.0 + (sA - 0.5) * 0.26;
+        const radJitter = 0.82 + sB * 0.56;
+        const rx = Math.cos(a) * 4.35 * radJitter;
+        const rz = Math.sin(a) * 2.65 * radJitter;
+        const dy = lerp(-0.80, 1.90, Math.pow(sC, 1.35));
+
+        // 巨大タレット塊から小型ちぎれ飛雲まで織り交ぜる（スケール幅 0.52 .. 2.05 => 実寸半径 0.65m .. 2.65m）
+        let archPick;
+        if (sC > 0.78) archPick = 2;      // 雄大積雲タレット
+        else if (sC < 0.24) archPick = 4; // 外縁ちぎれウィスプ
+        else archPick = (idx + p) % 2;    // 層積雲／中積雲
+
+        const pm = new THREE.Mesh(cumulusGeoms[archPick], mats.mat_cloud_puff);
+        pm.position.set(rx, dy, rz);
+        pm.rotation.y = a * 0.8 + sA * Math.PI * 2.0;
+
+        const baseS = lerp(0.50, 1.72, Math.pow(sB, 0.85));
+        const sy = baseS * (archPick === 2 ? 1.12 : (0.76 + sC * 0.36));
+        pm.scale.set(baseS, sy, baseS * (0.88 + sA * 0.24));
+        pm.castShadow = archPick !== 4;
         pm.receiveShadow = true;
         ringGroup.add(pm);
+
         puffs.push({ mesh: pm, dirX: Math.cos(a), dirZ: Math.sin(a), origX: rx, origZ: rz });
       }
       cloudGroup.add(ringGroup);
 
-      // 突破後に足元へ積層されるふかふか積雲クッション段
+      // 突破後に足元へ積層される非対称ふかふか積雲クッション段
       const cushionGroup = new THREE.Group();
       cushionGroup.position.set(0, cl.stackedY, 0);
       cushionGroup.visible = false;
-      for (let c = 0; c < 12; c++) {
-        const ca = (c / 12) * Math.PI * 2;
-        const rad = c < 4 ? 1.75 : 4.75;
-        const cm = new THREE.Mesh(cumulusGeoms[(c + idx) % 3], mats.mat_cloud_puff);
-        cm.position.set(Math.cos(ca) * rad * 1.32, (c % 2) * 0.20 - 0.32, Math.sin(ca) * rad * 0.78);
-        cm.rotation.y = ca * 1.3;
-        cm.scale.set(1.88, 0.88, 1.52);
+      for (let c = 0; c < 14; c++) {
+        const ca = (c / 14) * Math.PI * 2.0 + (hash1(c * 9.3 + idx) - 0.5) * 0.22;
+        const rad = c < 5 ? (1.45 + (c % 2) * 0.55) : (4.35 + hash1(c * 13.1) * 1.15);
+        const arch = c < 5 ? 0 : (c % 4 === 0 ? 1 : 0);
+        const cm = new THREE.Mesh(cumulusGeoms[arch], mats.mat_cloud_puff);
+        cm.position.set(Math.cos(ca) * rad * 1.26, (c % 3) * 0.22 - 0.36, Math.sin(ca) * rad * 0.78);
+        cm.rotation.y = ca * 1.35;
+        const cs = 1.05 + hash1(c * 19.7 + idx) * 0.75;
+        cm.scale.set(cs * 1.24, cs * 0.82, cs * 1.08);
         cm.receiveShadow = true;
         cm.castShadow = true;
         cushionGroup.add(cm);
@@ -3245,56 +4643,114 @@
     });
     worldRefs.cloudLayerVisuals = cloudLayerVisuals;
 
-    // 背景積雲（96個）＋ 開始画面の地平線山並み上に浮かぶ遠景入道雲バンク（18個）＝計114個を3バリエーションに分配
-    const allBgClouds = [];
-    // 開始画角から見える遠景入道雲バンク 18個（y = 14〜30m, z = -48〜-115m, x = -55〜+55m）
-    for (let h = 0; h < 18; h++) {
-      const t = h / 17;
-      const hx = lerp(-54.0, 54.0, t) + Math.sin(h * 2.3) * 3.8;
-      const hz = -52.0 - ((h * 17) % 60);
-      const hy = 15.0 + Math.sin(h * 1.45 + 0.6) * 5.5 + (h % 3) * 3.2;
-      const hs = 3.2 + (h % 4) * 1.15;
-      allBgClouds.push({
-        x: hx, y: hy, z: hz,
-        sx: hs * 1.48, sy: hs * (0.95 + (h % 3) * 0.18), sz: hs * 1.12,
-        rotY: h * 0.85
-      });
-    }
-    // 第2〜第3段階へ連続する上空視差積雲 96個
-    for (let i = 0; i < 96; i++) {
-      const side = i % 2 === 0 ? 1 : -1;
-      const cx = side * (11.5 + ((i * 19) % 30)) + Math.sin(i) * 5.0;
-      const cy = 24.0 + (i / 96) * 76.0;
-      const cz = -10.0 - ((i * 13) % 42);
-      const cs = 1.45 + (i % 5) * 0.56;
-      allBgClouds.push({
-        x: cx, y: cy, z: cz,
-        sx: cs * 1.46, sy: cs * 0.86, sz: cs * 1.14,
-        rotY: i * 0.62
+    // -------------------------------------------------------------------------
+    // 背景雲の全面刷新：等間隔横一列 (lerp(-54,54)) を全廃し、3奥行きレイヤー×非対称群落＋青空の窓を構築
+    // -------------------------------------------------------------------------
+    const bgBuckets = [[], [], [], [], []]; // 5種の複合雲アーキタイプ別バケット
+
+    // (1) 遠景山岳背後の巨大積乱雲マッシフ 5基（z = -132..-184m、不等間隔、雲底 y=14m から雲頂 y=44..68m まで縦にそびえ立つ）
+    const horizonMassifs = [
+      { arch: 3, x: -96.0, y: 22.0, z: -152.0, sx: 11.5, sy: 14.5, sz: 10.5, rotY: 0.35 },
+      { arch: 2, x: -41.0, y: 23.5, z: -168.0, sx: 13.0, sy: 16.8, sz: 11.8, rotY: -0.52 },
+      { arch: 3, x: 19.5,  y: 21.0, z: -146.0, sx: 10.2, sy: 13.2, sz: 9.6,  rotY: 0.78 },
+      { arch: 3, x: 69.0,  y: 24.5, z: -178.0, sx: 14.4, sy: 18.2, sz: 12.8, rotY: -0.28 },
+      { arch: 2, x: 114.0, y: 20.5, z: -138.0, sx: 9.8,  sy: 12.6, sz: 9.2,  rotY: 1.15 }
+    ];
+    horizonMassifs.forEach(function (m) { bgBuckets[m.arch].push(m); });
+
+    // (2) 中遠景の中層雲バンク 9基（z = -62..-110m、スケール幅 1.6..8.8 => 大小比 5.5倍、高低差 y=12..34m と青空の抜け窓）
+    const midCloudBanks = [
+      // 左群落
+      { arch: 1, x: -58.0, y: 18.5, z: -84.0,  sx: 6.4, sy: 6.2, sz: 5.4, rotY: 0.6 },
+      { arch: 0, x: -44.5, y: 14.2, z: -70.0,  sx: 3.4, sy: 2.8, sz: 3.0, rotY: 1.9 },
+      { arch: 2, x: -74.0, y: 26.0, z: -104.0, sx: 7.8, sy: 8.6, sz: 6.8, rotY: -0.4 },
+      // 中央やや左〜右の非対称窓脇バンク（中央〜右上に広い青空の抜けを残す）
+      { arch: 1, x: -16.5, y: 21.5, z: -92.0,  sx: 4.8, sy: 4.6, sz: 4.2, rotY: 2.4 },
+      { arch: 0, x: -7.5,  y: 13.5, z: -66.0,  sx: 1.6, sy: 1.4, sz: 1.5, rotY: 0.9 },
+      // 右群落
+      { arch: 2, x: 36.5,  y: 24.5, z: -96.0,  sx: 7.2, sy: 8.2, sz: 6.4, rotY: -1.1 },
+      { arch: 1, x: 49.0,  y: 16.5, z: -76.0,  sx: 4.2, sy: 3.9, sz: 3.6, rotY: 0.3 },
+      { arch: 0, x: 26.0,  y: 12.8, z: -64.0,  sx: 2.1, sy: 1.7, sz: 1.9, rotY: 2.8 },
+      { arch: 1, x: 78.0,  y: 31.5, z: -108.0, sx: 8.8, sy: 7.6, sz: 7.2, rotY: 1.5 }
+    ];
+    midCloudBanks.forEach(function (m) { bgBuckets[m.arch].push(m); });
+
+    // (3) ちぎれ飛雲・薄靄ウィスプ 18個（主雲の周囲に添えて硬い輪郭を崩す小型脇雲 スケール 0.7..1.6）
+    const wispAnchors = horizonMassifs.concat(midCloudBanks);
+    for (let w = 0; w < 18; w++) {
+      const parent = wispAnchors[w % wispAnchors.length];
+      const side = (w % 2 === 0 ? 1 : -1);
+      const ws = 0.72 + hash1(w * 13.7) * 0.92;
+      bgBuckets[4].push({
+        x: parent.x + side * (parent.sx * 1.45 + 2.5 + hash1(w * 7.1) * 5.0),
+        y: parent.y + (hash1(w * 19.3) - 0.55) * parent.sy * 0.9,
+        z: parent.z + 4.0 + hash1(w * 23.9) * 8.0,
+        sx: ws * (1.2 + hash1(w * 5.3) * 0.6),
+        sy: ws * (0.75 + hash1(w * 11.1) * 0.35),
+        sz: ws,
+        rotY: w * 1.37
       });
     }
 
-    const perVarCount = Math.ceil(allBgClouds.length / 3); // 38 x 3 = 114
-    for (let v = 0; v < 3; v++) {
-      const inst = new THREE.InstancedMesh(cumulusGeoms[v], mats.mat_cloud_puff, perVarCount);
+    // (4) 第2〜第3段階へ連続する多層視差雲海キャニオン 84基（近・中・遠の3奥行き層で雲の峡谷を形成）
+    for (let i = 0; i < 84; i++) {
+      const s1 = hash1(i * 17.3 + 201);
+      const s2 = hash1(i * 29.1 + 307);
+      const s3 = hash1(i * 41.9 + 419);
+      const side = (i % 2 === 0 ? 1 : -1);
+
+      const depthTier = i % 3; // 0:近脇峡谷, 1:中層雲海, 2:遠方大雲峰
+      const cz = depthTier === 0
+        ? (-12.0 - s1 * 16.0)
+        : depthTier === 1
+          ? (-30.0 - s1 * 28.0)
+          : (-62.0 - s1 * 48.0);
+      const minClearX = depthTier === 0 ? 16.5 : (depthTier === 1 ? 20.0 : 12.0);
+      const cx = side * (minClearX + Math.pow(s2, 0.85) * (depthTier === 2 ? 75.0 : 38.0));
+      const cy = 26.0 + (i / 84) * 82.0 + (s3 - 0.5) * 6.0;
+
+      const arch = s3 > 0.78 ? 2 : (s3 > 0.62 ? 3 : (s3 < 0.22 ? 4 : (i % 2)));
+      const cs = depthTier === 2
+        ? lerp(3.2, 8.6, s2)
+        : depthTier === 1
+          ? lerp(1.6, 4.8, s2)
+          : lerp(0.85, 2.8, s2);
+
+      bgBuckets[arch].push({
+        x: cx,
+        y: cy,
+        z: cz,
+        sx: cs * (0.95 + s1 * 0.35),
+        sy: cs * (arch >= 2 ? 1.15 : (0.80 + s3 * 0.35)),
+        sz: cs * (0.90 + s2 * 0.25),
+        rotY: s1 * Math.PI * 2.0
+      });
+    }
+
+    for (let arch = 0; arch < 5; arch++) {
+      const list = bgBuckets[arch];
+      if (list.length === 0) continue;
+      const inst = new THREE.InstancedMesh(cumulusGeoms[arch], mats.mat_cloud_puff, list.length);
       inst.castShadow = false;
       inst.receiveShadow = true;
-      let idxLocal = 0;
-      for (let i = v; i < allBgClouds.length; i += 3) {
-        const c = allBgClouds[i];
+      inst.frustumCulled = false;
+      for (let i = 0; i < list.length; i++) {
+        const c = list[i];
         dummy.position.set(c.x, c.y, c.z);
         dummy.rotation.set(0, c.rotY, 0);
         dummy.scale.set(c.sx, c.sy, c.sz);
         dummy.updateMatrix();
-        inst.setMatrixAt(idxLocal++, dummy.matrix);
+        inst.setMatrixAt(i, dummy.matrix);
       }
-      inst.count = idxLocal;
       inst.instanceMatrix.needsUpdate = true;
       cloudGroup.add(inst);
     }
 
+    // 第2〜第3段階の上昇空間に浮かぶ節理岩礁7基（地上→雲の峡谷→浮遊岩礁群→星空頂上展望台への空間ストーリー）
+    worldRefs.floatingCrags = buildFloatingSkyCrags(scene, mats, cumulusGeoms, treeGeoms.bushGeom, treeGeoms.bushCardGeom);
+
     // =========================================================================
-    // 空中燃料カプセル群（ひまわり種シェル＋黄金エネルギーコア 3Dメッシュ）
+    // 空中燃料カプセル群
     // =========================================================================
     const fuelOrbGeom = new THREE.SphereGeometry(0.22, 22, 18);
     const haloRingGeom = new THREE.TorusGeometry(0.52, 0.032, 12, 28);
@@ -3329,7 +4785,7 @@
     worldRefs.fuelMeshes = fuelMeshes;
 
     // =========================================================================
-    // 第3段階：星の近く ＆ 節理浮遊岩盤・曲木アーチ・燕尾旗・2段星見台座の頂上展望浮島
+    // 第3段階：星の近く ＆ 頂上展望浮島
     // =========================================================================
     const stage3Group = new THREE.Group();
     scene.add(stage3Group);
@@ -3370,6 +4826,7 @@
       dummy.updateMatrix();
       starInst.setMatrixAt(i, dummy.matrix);
     }
+    starInst.frustumCulled = false;
     starInst.instanceMatrix.needsUpdate = true;
     stage3Group.add(starInst);
     worldRefs.starInst = starInst;
@@ -3389,9 +4846,8 @@
     summitIsland.position.set(0, 130.0, 0);
     stage3Group.add(summitIsland);
 
-    // (a) 上面石畳テラス（平面UV投影、上面 y = 0.45m）
     const terraceTopGeom = createPlanarTopCylinderGeometry(4.72, 4.92, 0.36, 48, 0.16);
-    terraceTopGeom.translate(0, 0.27, 0); // 上面 = 0.45m
+    terraceTopGeom.translate(0, 0.27, 0);
     const terraceMesh = new THREE.Mesh(terraceTopGeom, mats.mat_stone_masonry);
     terraceMesh.receiveShadow = true;
     terraceMesh.castShadow = true;
@@ -3404,13 +4860,12 @@
     terraceRim.receiveShadow = true;
     summitIsland.add(terraceRim);
 
-    // (b) 岩肌の節理ファセットを持つ浮遊岩盤下部（mat_natural_rock）
     const cragGeom = new THREE.CylinderGeometry(4.76, 0.18, 3.15, 22, 7, false);
     cragGeom.translate(0, -1.48, 0);
     const cragPos = cragGeom.attributes.position;
     for (let i = 0; i < cragPos.count; i++) {
       const vx = cragPos.getX(i), vy = cragPos.getY(i), vz = cragPos.getZ(i);
-      const t = clamp((0.10 - vy) / 3.15, 0.0, 1.0); // 0(上端) .. 1(下尖端)
+      const t = clamp((0.10 - vy) / 3.15, 0.0, 1.0);
       const ang = Math.atan2(vz, vx);
       const rad = Math.hypot(vx, vz);
       if (rad > 0.05) {
@@ -3421,8 +4876,6 @@
         cragPos.setXYZ(i, vx * mul, vy + Math.sin(ang * 5.0) * 0.12 * t, vz * mul);
       }
     }
-    cragGeom.computeVertexNormals();
-    // 節理ファセットのエッジがくっきり立つようフラット寄り法線をブレンド
     const cragNonIdx = cragGeom.toNonIndexed();
     cragNonIdx.computeVertexNormals();
     const cragMesh = new THREE.Mesh(cragNonIdx, mats.mat_natural_rock);
@@ -3430,7 +4883,6 @@
     cragMesh.receiveShadow = true;
     summitIsland.add(cragMesh);
 
-    // 浮島周囲を漂う小さな衛星浮遊岩3個＋彫塑的積雲リング
     for (let sr = 0; sr < 3; sr++) {
       const sa = sr * 2.1 + 0.5;
       const satRock = new THREE.Mesh(rockGeoms[1], mats.mat_natural_rock);
@@ -3440,16 +4892,16 @@
       summitIsland.add(satRock);
     }
 
-    for (let c = 0; c < 10; c++) {
-      const a = (c / 10) * Math.PI * 2;
-      const cp = new THREE.Mesh(cumulusGeoms[c % 3], mats.mat_cloud_puff);
-      cp.position.set(Math.cos(a) * 4.55, -0.58, Math.sin(a) * 4.55);
-      cp.rotation.y = a;
-      cp.scale.set(1.42, 0.78, 1.42);
+    for (let c = 0; c < 12; c++) {
+      const a = (c / 12) * Math.PI * 2 + (c % 2) * 0.12;
+      const cp = new THREE.Mesh(cumulusGeoms[c % 3 === 0 ? 1 : (c % 3 === 1 ? 0 : 4)], mats.mat_cloud_puff);
+      cp.position.set(Math.cos(a) * (4.35 + (c % 2) * 0.55), -0.58 + (c % 3) * 0.14, Math.sin(a) * (4.35 + (c % 2) * 0.55));
+      cp.rotation.y = a * 1.4;
+      const cs = 0.85 + (c % 3) * 0.32;
+      cp.scale.set(cs * 1.15, cs * 0.78, cs * 1.05);
       summitIsland.add(cp);
     }
 
-    // (c) 4本の柱・曲木アーチ梁・風で波打つ燕尾型タペストリー旗
     const postPositions = [];
     const summitBanners = [];
     const bannerGeom = createSwallowtailBannerGeometry(0.68, 1.56);
@@ -3480,7 +4932,6 @@
       postCap.position.set(px, 3.76, pz);
       summitIsland.add(postCap);
 
-      // 燕尾タペストリー旗＋真鍮横棒
       const bannerPivot = new THREE.Group();
       bannerPivot.position.set(px * 0.91, 3.28, pz * 0.91);
       bannerPivot.lookAt(0, 3.28, 0);
@@ -3495,14 +4946,13 @@
       bannerPivot.add(bannerMesh);
       summitBanners.push({ mesh: bannerMesh, phase: p * 1.4 });
 
-      const postAO = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.3), mats.mat_contact_ao);
+      const postAO = new THREE.Mesh(new THREE.PlaneGeometry(1.35, 1.35), mats.mat_contact_ao);
       postAO.rotation.x = -Math.PI * 0.5;
-      postAO.position.set(px, 0.462, pz);
+      postAO.position.set(px - 0.10, 0.462, pz - 0.04);
       summitIsland.add(postAO);
     }
     worldRefs.summitBanners = summitBanners;
 
-    // 4本の柱を優美に繋ぐ曲木アーチ梁
     for (let p = 0; p < 4; p++) {
       const pA = postPositions[p];
       const pB = postPositions[(p + 1) % 4];
@@ -3520,7 +4970,6 @@
       summitIsland.add(archCrest);
     }
 
-    // (d) 中央の一番星クラウンを載せる2段石造＆真鍮装飾の星見台座（ハムスター着地面 y=0.45m と干渉せず美しく囲む）
     const pedestalGroup = new THREE.Group();
     pedestalGroup.position.y = 0.45;
     summitIsland.add(pedestalGroup);
@@ -3547,7 +4996,7 @@
     tier2Brass.position.y = 0.32;
     pedestalGroup.add(tier2Brass);
 
-    const pedestalAO = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 3.0), mats.mat_contact_ao);
+    const pedestalAO = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 3.1), mats.mat_contact_ao);
     pedestalAO.rotation.x = -Math.PI * 0.5;
     pedestalAO.position.y = 0.462;
     summitIsland.add(pedestalAO);
@@ -3572,16 +5021,15 @@
     worldRefs.victoryOrbitGroup = victoryOrbitGroup;
 
     // =========================================================================
-    // カメラ左脇に追従する非文字3Dミニ雲トーテム（彫塑的ミニ積雲塊で積層数を表示）
+    // カメラ左脇に追従する非文字3Dミニ複合積雲トーテム
     // =========================================================================
-    const miniCumulusGeom = createWeldedSculptedIcosahedron(0.18, 3, function (x, y, z) {
-      const len = Math.hypot(x, y, z) || 1.0;
-      const n = fbm3D((x / len) * 2.4 + 5.1, (y / len) * 2.4, (z / len) * 2.4, 2);
-      const rMul = 0.88 + n * 0.30;
-      let py = y * rMul * 0.82;
-      if (py < -0.04) py = -0.04 + (py + 0.04) * 0.28;
-      return { x: x * rMul * 1.45, y: py, z: z * rMul * 0.95 };
-    }, 0.0);
+    const miniCumulusGeom = buildCompositeCloudCluster([
+      { x: -0.10, y: -0.02, z: 0.0,  r: 0.14, sx: 1.32, sy: 0.68, sz: 0.95 },
+      { x: 0.11,  y: -0.03, z: 0.0,  r: 0.13, sx: 1.28, sy: 0.65, sz: 0.92 },
+      { x: -0.03, y: 0.08,  z: 0.01, r: 0.15, sx: 1.05, sy: 0.92, sz: 0.96 },
+      { x: 0.09,  y: 0.05,  z: -0.01,r: 0.10, sx: 1.08, sy: 0.84, sz: 0.90 },
+      { x: -0.21, y: -0.04, z: 0.0,  r: 0.07, sx: 1.25, sy: 0.60, sz: 0.85 }
+    ], -0.08, 211.3);
 
     const cloudTotemGroup = new THREE.Group();
     const miniCloudItems = [];
@@ -3611,35 +5059,44 @@
 
 /*
 ================================================================================
-【全マテリアルと使用マップ（map / bumpMap / roughnessMap 等）の対応表】
+【全マテリアルと使用マップ（map / bumpMap / roughnessMap / alphaMap）の対応表（v3 全36種）】
 | No. | マテリアル名 (material.name) | 素材の対象物 | シェーダー/型 | 使用マップ・解像度 |
 | --- | ---------------------------- | ------------ | ------------- | ------------------ |
-| 01 | mat_ground_grass        | 直径340m円形草原地形・赤土小道・掘り下げ池盆地（ワールド頂点カラー併用） | MeshStandardMaterial | map (1024x1024), bumpMap (1024x1024), roughnessMap (1024x1024) |
-| 02 | mat_stone_masonry       | 発進デッキ石畳天板・面取り縁石16個・階段・風車石土台・頂上テラス＆2段星見台座 | MeshStandardMaterial | map (512x512), bumpMap (512x512), roughnessMap (512x512) |
-| 03 | mat_natural_rock        | 3形状自然岩クラスター72個（川石・露頭岩・苔小石）・頂上浮島下部の節理浮遊岩盤 | MeshStandardMaterial | map (512x512), bumpMap (512x512), roughnessMap (512x512) |
-| 04 | mat_wood_bark           | 根張り切り株外皮・広葉樹/針葉樹の幹・係留丸太杭・ガマの穂・風車木塔・展望台柱 | MeshStandardMaterial | map (512x512), bumpMap (512x512), roughnessMap (512x512) |
-| 05 | mat_wood_frame          | 発進台木枠・補給木箱・吹き流し柱・背負い板・風車縦梁＆張り出し軒屋根・頂上曲木アーチ・傘柄 | MeshStandardMaterial | map (512x512), bumpMap (512x512), roughnessMap (512x512) |
-| 06 | mat_wood_endgrain       | 切り株4基および係留ボラード丸太の同心円22重年輪・乾燥割れ目断面 | MeshStandardMaterial | map (512x512), bumpMap (512x512), roughnessMap (512x512) |
-| 07 | mat_fabric_strap        | 背負い布ハーネス・鼻・風車羽根・吹き流し布筒・小鳥翼・頂上燕尾タペストリー旗・ハンカチ傘 | MeshStandardMaterial | map (512x512), bumpMap (512x512), roughnessMap (512x512) |
-| 08 | mat_metal_steel         | 左右2本のジェット圧力筒・熱焼けテンパーカラー付き放物線ベルノズル | MeshStandardMaterial | map (512x512), bumpMap (512x512), roughnessMap (512x512) |
-| 09 | mat_metal_brass         | 燃料タンク蓋・配管・固定バンド・発進台8芒星コンパス象嵌＆係留金具・木箱タガ・一番星クラウン | MeshStandardMaterial | map (512x512), bumpMap (512x512), roughnessMap (512x512) |
-| 10 | mat_nozzle_soot         | ジェット噴射口内壁の煤色暗部コーン・風車アーチ扉凹み・上階小窓凹み・軒裏ソフィット | MeshStandardMaterial | bumpMap (512x512), roughnessMap (512x512) |
-| 11 | mat_water_pond          | 掘り下げ池の水面（深さ透過 aWaterDepth ＋ フレネル鏡面反射シェーダー拡張） | MeshStandardMaterial + onBeforeCompile | map (512x512), bumpMap (512x512), roughnessMap (512x512) |
-| 12 | mat_hamster_fur_gold    | 主役ハムスターのゴールデン毛並み（起毛フレネル逆光リム拡張） | MeshStandardMaterial + onBeforeCompile | map (512x512), bumpMap (512x512), roughnessMap (512x512) |
-| 13 | mat_hamster_fur_cream   | 主役ハムスターのクリーム腹毛・頬袋・手足・尻尾・小鳥胴（起毛フレネル逆光リム拡張） | MeshStandardMaterial + onBeforeCompile | map (512x512), bumpMap (512x512), roughnessMap (512x512) |
-| 14 | mat_hamster_feature     | 主役ハムスターのIBL反射する濡れ艶の瞳・口元ライン | MeshStandardMaterial | map (512x512), bumpMap (512x512), roughnessMap (512x512) |
-| 15 | mat_tank_glass          | 背中中央の伸縮燃料タンク外装クリアコートガラス（縁反射＆内部透過） | MeshPhysicalMaterial | map (512x512), roughnessMap (512x512) |
-| 16 | mat_fuel_liquid         | 燃料タンク内部の黄金燃料液＆液面メニスカスリング・燃料カプセル核・野花の花芯ドーム | MeshStandardMaterial | map (512x512), bumpMap (512x512), roughnessMap (512x512), emissiveMap (512x512) |
-| 17 | mat_seed_shell          | 空中燃料カプセルおよび地上補給木箱内の縞模様ひまわり種シェル | MeshStandardMaterial | map (512x512), bumpMap (512x512), roughnessMap (512x512) |
-| 18 | mat_foliage_leaf        | 5枚束草タフト320束・ガマ葉・野花茎葉・広葉樹18本・針葉樹20本・低木26株（太陽透過光拡張） | MeshStandardMaterial + onBeforeCompile | map (512x512), bumpMap (512x512), roughnessMap (512x512) |
-| 19 | mat_flower_petal        | 3色立体野花110株の6枚独立花冠・舞うたんぽぽ綿毛72個（クチクラ艶＋暖橙透過光拡張） | MeshStandardMaterial + onBeforeCompile | map (512x512), bumpMap (512x512), roughnessMap (512x512) |
-| 20 | mat_cloud_puff          | 彫塑的積雲レイヤー8層・積層雲クッション・遠景入道雲バンク18個＋背景雲96個・ミニ雲トーテム | MeshStandardMaterial + onBeforeCompile | map (512x512), bumpMap (512x512), roughnessMap (512x512) |
-| 21 | mat_star_crystal        | 第3段階の立体星群160個・流れ星・王冠宝石・目回し星・燃料ハローリング | MeshStandardMaterial | map (512x512), bumpMap (512x512), roughnessMap (512x512), emissiveMap (512x512) |
-| 22 | mat_moon_surface        | 第3段階の面取り立体三日月 | MeshStandardMaterial | map (512x512), bumpMap (512x512), roughnessMap (512x512), emissiveMap (512x512) |
-| 23 | mat_nozzle_core         | 左右ジェット噴射口奥の発光燃焼コア | MeshStandardMaterial | map (512x512), emissiveMap (512x512) |
-| 24 | mat_distant_mountain    | 360度3重遠景山並みリング（r=145m / 215m / 290m、頂点シェーディング＋フォグ空気遠近） | MeshStandardMaterial | bumpMap (512x512), roughnessMap (512x512) |
-| 25 | mat_contact_ao          | ハムスター動的接地影（1.45x1.25）および発進台・切り株・木箱・風車・岩・樹木の乗算接触影AO | MeshBasicMaterial (Multiply CustomBlending) | map (512x512 無彩色ウォーム放射グラデーション) |
-| 26 | mat_sky_dome            | 地平線基準の非線形大気グラデーション＋上層巻雲＋太陽ミー散乱＋天の川星雲ドーム | ShaderMaterial | プロシージャル大気・巻雲FBM・天の川微細星屑シェーダー |
-| 27 | mat_soft_particle_splat | ソフトパーティクル・スプラット法による炎と立体陰影煙 (480粒, js/softParticleSplat.js) | ShaderMaterial | uSplatMap (512x512 Linearカーネル), uDepthMap (シーン深度バッファ) |
+| 01 | mat_ground_grass        | 直径340m円形草原地形・赤土小道・池岸ウェットゾーン（29°回転非周期マクロ変調） | MeshStandardMaterial + onBeforeCompile | map (1024x1024 sRGB), bumpMap (1024x1024 Linear), roughnessMap (1024x1024 Linear) |
+| 02 | mat_launchpad_flagstone | 発進台42個の面取り不定形3D敷石ブロック・16個の外周立体縁石（4岩種色差） | MeshStandardMaterial | map (1024x1024 sRGB), bumpMap (1024x1024 Linear), roughnessMap (1024x1024 Linear) |
+| 03 | mat_stone_masonry       | 発進台階段・風車石土台・吹き流し基礎石・浮遊岩礁石灯・頂上テラス＆2段星見台座 | MeshStandardMaterial | map (512x512 sRGB), bumpMap (512x512 Linear), roughnessMap (512x512 Linear) |
+| 04 | mat_basalt_inlay        | 発進台中央コンパス彫り込み濃紺黒玄武岩基盤ディスク (#1e222a)・暗色モルタル床盤 | MeshStandardMaterial | bumpMap (512x512 Linear), roughnessMap (512x512 Linear) |
+| 05 | mat_ivory_limestone     | 発進台8芒星コンパスの副方位4本ダイヤ断面稜線・外周幾何学目盛り・中央象牙ハブ盤 | MeshStandardMaterial | map (1024x1024 sRGB), bumpMap (1024x1024 Linear), roughnessMap (1024x1024 Linear) |
+| 06 | mat_natural_rock        | 3形状自然岩72個（池岸ウェット濡れ艶分離対応）・前景境界石・浮遊岩礁7基・頂上浮島岩盤 | MeshStandardMaterial + onBeforeCompile | map (512x512 sRGB), bumpMap (512x512 Linear), roughnessMap (512x512 Linear) |
+| 07 | mat_wood_bark           | 根張り切り株・3アーキタイプ広葉樹/6段針葉樹の幹・係留丸太杭・前景木杭・風車木塔・展望台柱 | MeshStandardMaterial | map (512x512 sRGB), bumpMap (512x512 Linear), roughnessMap (512x512 Linear) |
+| 08 | mat_wood_frame          | 発進台木枠・補給木箱・吹き流し柱・背負い板・風車縦梁＆軒屋根＆羽根背面格子桟5本・曲木アーチ | MeshStandardMaterial | map (512x512 sRGB), bumpMap (512x512 Linear), roughnessMap (512x512 Linear) |
+| 09 | mat_wood_endgrain       | 切り株4基・係留ボラード丸太・前景木杭天面の同心円22重年輪＆乾燥割れ目断面 | MeshStandardMaterial | map (512x512 sRGB), bumpMap (512x512 Linear), roughnessMap (512x512 Linear) |
+| 10 | mat_fabric_strap        | 背負い茜色ハーネス・吹き流し布筒・頂上燕尾タペストリー旗・緊急ハンカチ傘 | MeshStandardMaterial | map (512x512 sRGB), bumpMap (512x512 Linear), roughnessMap (512x512 Linear) |
+| 11 | mat_sail_canvas         | 風車ローター4枚の生成りアイボリー麻帆布 (#efe3c8、太陽透過SSS)・前景麻ロープ柵・ススキ穂 | MeshStandardMaterial + onBeforeCompile | map (512x512 sRGB), bumpMap (512x512 Linear), roughnessMap (512x512 Linear) |
+| 12 | mat_hamster_nose        | 主役ハムスターの鼻・内耳専用の淡紅色しっとり皮膚質感 (#d87479、微細毛穴・粗さ0.34) | MeshStandardMaterial + onBeforeCompile | map (512x512 sRGB), bumpMap (512x512 Linear), roughnessMap (512x512 Linear) |
+| 13 | mat_bird_feather        | 6羽の小鳥の翼・尾羽専用の柔らかな積層羽毛マテリアル | MeshStandardMaterial | map (512x512 sRGB), bumpMap (512x512 Linear), roughnessMap (512x512 Linear) |
+| 14 | mat_metal_steel         | 左右2本のジェット圧力筒・熱焼けテンパーカラー付き放物線ベルノズル | MeshStandardMaterial | map (512x512 sRGB), bumpMap (512x512 Linear), roughnessMap (512x512 Linear) |
+| 15 | mat_metal_brass         | 燃料タンク蓋・配管・発進台主方位ダイヤ稜線＆3重真鍮輪・係留金具・木箱タガ・一番星クラウン | MeshStandardMaterial | map (512x512 sRGB), bumpMap (512x512 Linear), roughnessMap (512x512 Linear) |
+| 16 | mat_nozzle_soot         | ジェット噴射口内壁の煤色暗部コーン・風車アーチ扉凹み・上階小窓凹み・軒裏ソフィット | MeshStandardMaterial | bumpMap (512x512 Linear), roughnessMap (512x512 Linear) |
+| 17 | mat_water_pond          | 掘り下げ池の水面（深さ透過 aWaterDepth ＋ フレネル鏡面反射シェーダー拡張） | MeshStandardMaterial + onBeforeCompile | map (512x512 sRGB), bumpMap (512x512 Linear), roughnessMap (512x512 Linear) |
+| 18 | mat_hamster_fur_gold    | 主役ハムスターの金茶毛並み（ベルト下頂点AO aFurOcc ＋ 太陽方向マスク付きフレネルリム） | MeshStandardMaterial + onBeforeCompile | map (512x512 sRGB), bumpMap (512x512 Linear), roughnessMap (512x512 Linear) |
+| 19 | mat_hamster_fur_cream   | クリーム腹毛・頬袋・手足・尻尾・ヒゲ8本・毛房タフト・小鳥胴（太陽マスク付きフレネルリム） | MeshStandardMaterial + onBeforeCompile | map (512x512 sRGB), bumpMap (512x512 Linear), roughnessMap (512x512 Linear) |
+| 20 | mat_hamster_feature     | 主役ハムスターのIBL反射する濡れ艶の瞳・口元ライン | MeshStandardMaterial | map (512x512 sRGB), bumpMap (512x512 Linear), roughnessMap (512x512 Linear) |
+| 21 | mat_tank_glass          | 背中中央の伸縮燃料タンク外装クリアコートガラス | MeshPhysicalMaterial | map (512x512 sRGB), roughnessMap (512x512 Linear) |
+| 22 | mat_fuel_liquid         | 燃料タンク内部の黄金燃料液＆メニスカスリング・燃料カプセル核・野花の花芯ドーム | MeshStandardMaterial | map (512x512 sRGB), bumpMap (512x512 Linear), roughnessMap (512x512 Linear), emissiveMap (512x512 sRGB) |
+| 23 | mat_seed_shell          | 空中燃料カプセルおよび地上補給木箱内の縞模様ひまわり種シェル | MeshStandardMaterial | map (512x512 sRGB), bumpMap (512x512 Linear), roughnessMap (512x512 Linear) |
+| 24 | mat_tree_canopy         | 広葉樹3種18本・6段針葉樹20本・低木26株・浮遊岩礁樹木の460枚小葉樹冠（完全マット・内部AO ×0.28） | MeshStandardMaterial + onBeforeCompile | map (512x512 sRGB), bumpMap (512x512 Linear), roughnessMap (512x512 Linear) |
+| 25 | mat_tree_leaf_card      | 広葉樹＆低木の外縁シルエット68枚切り抜き葉房カード（alphaTest:0.42 & customDepthMaterial木漏れ日影） | MeshStandardMaterial + onBeforeCompile | map (512x512 sRGB), bumpMap (512x512 Linear), roughnessMap (512x512 Linear), alphaMap (512x512 Linear) |
+| 26 | mat_foliage_leaf        | 5枚束草タフト320束・水辺ガマ18株・野花茎葉126株・前景大シダ葉束（逆光透過光拡張） | MeshStandardMaterial + onBeforeCompile | map (512x512 sRGB), bumpMap (512x512 Linear), roughnessMap (512x512 Linear) |
+| 27 | mat_flower_petal        | 3色立体野花126株の6枚独立花冠・舞うたんぽぽ綿毛72個 | MeshStandardMaterial + onBeforeCompile | map (512x512 sRGB), bumpMap (512x512 Linear), roughnessMap (512x512 Linear) |
+| 28 | mat_cloud_puff          | 5種複合積雲（入道雲マッシフ5基・中層雲9基・飛雲18個・雲海峡谷84基・突破雲海8層・ミニ雲トーテム） | MeshStandardMaterial + onBeforeCompile (fog:false) | map (512x512 sRGB), bumpMap (512x512 Linear), roughnessMap (512x512 Linear) |
+| 29 | mat_star_crystal        | 第3段階の立体星群160個・流れ星・王冠宝石・目回し星・燃料ハロー・浮遊岩礁石灯コア | MeshStandardMaterial | map (512x512 sRGB), bumpMap (512x512 Linear), roughnessMap (512x512 Linear), emissiveMap (512x512 sRGB) |
+| 30 | mat_moon_surface        | 第3段階の面取り立体三日月 | MeshStandardMaterial | map (512x512 sRGB), bumpMap (512x512 Linear), roughnessMap (512x512 Linear), emissiveMap (512x512 sRGB) |
+| 31 | mat_nozzle_core         | 左右ジェット噴射口奥の発光燃焼コア | MeshStandardMaterial | map (512x512 sRGB), emissiveMap (512x512 sRGB) |
+| 32 | mat_distant_mountain    | 360度3重遠景浸食山脈リング（4オクターブリッジドFBM稜線・U字谷・支尾根頂点陰影） | MeshStandardMaterial | bumpMap (512x512 Linear), roughnessMap (512x512 Linear) |
+| 33 | mat_contact_ao          | ハムスター動的接地影および樹木・低木・岩・切り株・木箱・階段・木杭の太陽逆方向オフセット乗算接触影AO | MeshBasicMaterial (Multiply CustomBlending) | map (512x512 sRGB 中心引き締め rgb(18,20,18) 放射AO) |
+| 34 | mat_ring_ao             | 発進台木枠外周直下 (r=3.1..3.7m) および風車石土台外周直下 (r=2.5..2.9m) の濃い輪状クレバス乗算AO | MeshBasicMaterial (Multiply CustomBlending) | map (512x512 sRGB r=0.68..0.80 最暗部 rgb(16,18,16) リングAO) |
+| 35 | mat_sky_dome            | 地平線基準の非線形大気グラデーション＋上層巻雲＋31.4°太陽ミー散乱＋天の川星雲ドーム | ShaderMaterial | プロシージャル大気・回転巻雲FBM・天の川微細星屑シェーダー |
+| 36 | mat_soft_particle_splat | ソフトパーティクル・スプラット法による炎と立体陰影煙 (560粒, js/softParticleSplat.js) | ShaderMaterial | uSplatMap (512x512 Linearカーネル), uDepthMap (シーン深度バッファ) |
 ================================================================================
 */
