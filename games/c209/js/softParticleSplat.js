@@ -6,10 +6,12 @@
  * - ジェット噴射の炎と煙、および雲突破・ブースト時の水滴／星屑スプラットを
  *   柔らかく滲むガウシアン＋FBMノイズ粒子の集まりで描画する。
  * - 粒子プール数：480粒（必須要件「最低300粒」を満たす 480 >= 300）。
- * - シーン深度テクスチャ（DepthTexture 対応時）＋ 地面／積層雲クッション平面との
+ * - シーン深度テクスチャ（DepthTexture 対応時）＋ 地面／発進台／積層雲クッション平面との
  *   解析的ソフト深度減衰を併用し、実在3Dメッシュとの交差境界がパキッと切れず柔らかく滲む。
- * - 左右ジェットそれぞれの噴射強度（0.0〜1.0＋過給ブースト）に応じて、
- *   1秒あたりの放出粒数、初速、スプラット半径の膨張率、炎から煙への色遷移が連続的に変化する。
+ * - 煙スプラットには擬似上向き法線と濃度勾配による立体的な明暗コントラスト
+ *   （煙上縁の陽当たりハイライト vTint * 1.06 と煙腹・下部の自己陰影 vTint * 0.52）を付与。
+ * - 下向き噴射粒子が発進台デッキ・地面・積層雲クッション直上 0.38m 以内に達した際、
+ *   鉛直速度を減衰させつつ水平放射方向へ外側拡散させ、接地デッキを白煙が這う実在感を演出。
  */
 (function (global) {
   'use strict';
@@ -19,7 +21,7 @@
   const MIN_REQUIRED_PARTICLES = 300;
   const PARTICLE_POOL_SIZE = 480; // >= 300粒
 
-  // 512x512 ソフトガウシアン＋多層雲状ノイズのスプラットカーネルテクスチャを生成
+  // 512x512 ソフトガウシアン＋多層雲状ノイズのスプラットカーネルテクスチャ（非カラー LinearEncoding）
   function createSoftSplatKernelTexture(size) {
     const sz = size || 512;
     const canvas = document.createElement('canvas');
@@ -36,7 +38,6 @@
         const r2 = nx * nx + ny * ny;
         const r = Math.sqrt(r2);
 
-        // 角度方向の柔らかな揺らぎで完全な円より自然な煙・炎スプラットにする
         const ang = Math.atan2(ny, nx);
         const lobe =
           0.07 * Math.sin(ang * 3.0 + r * 4.0) +
@@ -44,12 +45,11 @@
           0.03 * Math.sin(nx * 9.0) * Math.cos(ny * 9.0);
 
         const effR = Math.max(0.0, r + lobe);
-        // 滑らかなガウシアン減衰 × 境界ゼロ収束窓
         const windowFade = effR >= 1.0 ? 0.0 : Math.pow(1.0 - effR * effR, 2.2);
         const gaussian = Math.exp(-effR * effR * 3.1);
         const density = Math.max(0.0, Math.min(1.0, gaussian * windowFade));
 
-        // 中心部の高温コア係数（Rチャンネル：コア輝度、G：中間密度、B：外縁煙ソフト度、A：統合アルファ）
+        // R：高温コア輝度、G：中間密度、B：外縁ソフト度、A：統合アルファ
         const core = Math.pow(density, 2.2);
         const idx = (y * sz + x) * 4;
         data[idx] = Math.round(core * 255);
@@ -63,6 +63,7 @@
     const tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = THREE.ClampToEdgeWrapping;
     tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.encoding = THREE.LinearEncoding;
     tex.needsUpdate = true;
     return tex;
   }
@@ -73,7 +74,7 @@
       this.maxParticles = Math.max(MIN_REQUIRED_PARTICLES, opts.maxParticles || PARTICLE_POOL_SIZE);
       this.splatTexture = createSoftSplatKernelTexture(512);
 
-      // シーン深度キャプチャ用 RenderTarget（DepthTexture が使える環境では実深度バッファ交差ソフト化も有効化）
+      // シーン深度キャプチャ用 RenderTarget
       this.hasDepthTexture = false;
       this.depthTarget = null;
       if (opts.renderer && typeof THREE.DepthTexture !== 'undefined') {
@@ -92,13 +93,12 @@
         }
       }
 
-      // 各パーティクルの状態配列
       this.positions = new Float32Array(this.maxParticles * 3);
       this.sizes = new Float32Array(this.maxParticles);
-      this.ages = new Float32Array(this.maxParticles);      // 0..1 正規化寿命進行度
-      this.heats = new Float32Array(this.maxParticles);     // 1=高温炎スプラット, 0=煙/雲スプラット
+      this.ages = new Float32Array(this.maxParticles);
+      this.heats = new Float32Array(this.maxParticles);
       this.rotations = new Float32Array(this.maxParticles);
-      this.tints = new Float32Array(this.maxParticles * 3); // 段階別・ブースト別の煙色味
+      this.tints = new Float32Array(this.maxParticles * 3);
 
       this.velocities = new Float32Array(this.maxParticles * 3);
       this.lifeDurations = new Float32Array(this.maxParticles);
@@ -111,6 +111,8 @@
       this.leftEmitCarry = 0.0;
       this.rightEmitCarry = 0.0;
       this.time = 0.0;
+      this.lastPlumeCenterX = 0.0;
+      this.lastPlumeCenterZ = 0.0;
 
       this.geometry = new THREE.BufferGeometry();
       this.geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3));
@@ -120,7 +122,6 @@
       this.geometry.setAttribute('aRotation', new THREE.BufferAttribute(this.rotations, 1));
       this.geometry.setAttribute('aTint', new THREE.BufferAttribute(this.tints, 3));
 
-      // 初期状態で全480粒を待機配置
       for (let i = 0; i < this.maxParticles; i++) {
         this.positions[i * 3 + 1] = -9999.0;
         this.ages[i] = 1.0;
@@ -137,7 +138,7 @@
           uUseDepthTex: { value: this.hasDepthTexture ? 1.0 : 0.0 },
           uViewport: { value: new THREE.Vector2(1024, 768) },
           uCameraNear: { value: 0.3 },
-          uCameraFar: { value: 380.0 },
+          uCameraFar: { value: 520.0 },
           uPixelRatio: { value: 1.0 },
           uSoftThickness: { value: 1.35 },
           uGroundY: { value: 0.0 },
@@ -203,7 +204,7 @@
           '  vec4 splat = texture2D(uSplatMap, rotUV);',
           '  if (splat.a < 0.012) discard;',
           '',
-          '  // シーン深度バッファとの交差ソフトフェード（Soft Particle Depth Fade）',
+          '  // シーン深度バッファとの交差ソフトフェード',
           '  float depthFade = 1.0;',
           '  if (uUseDepthTex > 0.5) {',
           '    vec2 screenUV = gl_FragCoord.xy / uViewport;',
@@ -213,26 +214,33 @@
           '      depthFade = smoothstep(0.0, uSoftThickness, sceneViewZ - vViewZ);',
           '    }',
           '  }',
-          '  // 地面および積層雲クッション面との解析的ソフト境界滲みも常時適用',
-          '  float groundSoft = smoothstep(-0.15, 0.95, vWorldPos.y - uGroundY);',
-          '  float cloudSoft = uCloudFloorY > -500.0 ? smoothstep(-0.25, 0.85, abs(vWorldPos.y - uCloudFloorY) + 0.32) : 1.0;',
+          '  float localDeckY = (length(vWorldPos.xz) < 3.45) ? max(uGroundY, 0.36) : uGroundY;',
+          '  float groundSoft = smoothstep(-0.18, 0.78, vWorldPos.y - localDeckY);',
+          '  float cloudSoft = uCloudFloorY > -500.0 ? smoothstep(-0.22, 0.80, abs(vWorldPos.y - uCloudFloorY) + 0.30) : 1.0;',
           '  float softFactor = depthFade * groundSoft * cloudSoft;',
           '',
-          '  // 寿命進行に応じた炎→暖色蒸気→柔らかな煙スプラットへの連続色遷移',
+          '  // 噴射直後の高彩度燃焼コアから、立体自己陰影を持つ煙スプラットへの遷移',
           '  float flamePhase = clamp((1.0 - vAge * 2.35) * vHeat, 0.0, 1.0);',
-          '  vec3 hotCoreCol = vec3(1.00, 0.93, 0.62);',
-          '  vec3 midFlameCol = vec3(0.98, 0.48, 0.12);',
+          '  vec3 hotCoreCol = vec3(1.00, 0.96, 0.74);',
+          '  vec3 midFlameCol = vec3(0.98, 0.42, 0.08);',
           '  vec3 flameCol = mix(midFlameCol, hotCoreCol, splat.r * flamePhase);',
-          '  vec3 smokeBase = vTint * (0.76 + 0.24 * splat.b);',
+          '',
+          '  // 擬似球面法線（右上太陽光方向＋濃度勾配）による煙上縁ハイライト(1.06)と煙腹・下部陰影(0.52)',
+          '  vec2 sphereXY = centered * 2.0;',
+          '  float sphereZ = sqrt(max(0.05, 1.0 - dot(sphereXY, sphereXY) * 0.85));',
+          '  vec3 pseudoN = normalize(vec3(sphereXY.x, -sphereXY.y, sphereZ * (0.65 + 0.55 * splat.g)));',
+          '  vec3 keyDir = normalize(vec3(0.48, 0.74, 0.47));',
+          '  float lit = clamp(dot(pseudoN, keyDir) * 0.5 + 0.5, 0.0, 1.0);',
+          '  float smokeLight = mix(0.52, 1.06, smoothstep(0.10, 0.88, lit * 0.82 + splat.g * 0.24));',
+          '  vec3 smokeBase = vTint * smokeLight;',
+          '',
           '  vec3 finalRgb = mix(smokeBase, flameCol, flamePhase);',
           '',
-          '  // 立ち上がりフェードイン＆寿命後半の柔らかな拡散消失',
-          '  float lifeCurve = smoothstep(0.0, 0.09, vAge) * pow(1.0 - vAge, 1.35);',
-          '  float alpha = splat.a * lifeCurve * softFactor * mix(0.62, 0.92, flamePhase);',
+          '  float lifeCurve = smoothstep(0.0, 0.08, vAge) * pow(1.0 - vAge, 1.32);',
+          '  float alpha = splat.a * lifeCurve * softFactor * mix(0.66, 0.94, flamePhase);',
           '  if (alpha < 0.008) discard;',
           '',
-          '  // プリマルチプライドアルファ出力（炎の加算的な輝きと煙の柔らかな半透明混合を1パスで両立）',
-          '  float additiveGlow = flamePhase * splat.r * 0.55;',
+          '  float additiveGlow = flamePhase * splat.r * 0.62;',
           '  gl_FragColor = vec4(finalRgb * alpha + hotCoreCol * additiveGlow * alpha, alpha * (1.0 - additiveGlow * 0.45));',
           '}'
         ].join('\n'),
@@ -307,10 +315,6 @@
       this.activeFlags[idx] = 1;
     }
 
-    /**
-     * 左右ジェットからの噴射スプラット放出
-     * 噴射の強さ（thrust: 0.0〜1.0、boostActive）で放出頻度・初速・炎熱量・粒子膨張率が大きく変化する
-     */
     emitJetPlume(dt, leftNozzleWorld, rightNozzleWorld, jetDirWorld, leftThrust, rightThrust, options) {
       const opts = options || {};
       const stageIndex = opts.stageIndex || 1;
@@ -318,8 +322,10 @@
       const isSpinout = !!opts.isSpinout;
       const hamsterVel = opts.hamsterVel || { x: 0, y: 0, z: 0 };
 
-      // 段階に応じた煙色味（第1段階：暖白煙、第2段階：爽やかな青白雲煙、第3段階：星明かりのラベンダー金煙）
-      let smokeR = 0.88, smokeG = 0.87, smokeB = 0.86;
+      this.lastPlumeCenterX = (leftNozzleWorld.x + rightNozzleWorld.x) * 0.5;
+      this.lastPlumeCenterZ = (leftNozzleWorld.z + rightNozzleWorld.z) * 0.5;
+
+      let smokeR = 0.90, smokeG = 0.88, smokeB = 0.86;
       if (stageIndex === 2) {
         smokeR = 0.86; smokeG = 0.92; smokeB = 0.98;
       } else if (stageIndex >= 3) {
@@ -330,10 +336,8 @@
       }
 
       const emitOneNozzle = (pos, thrust, carryProp) => {
-        // アイドル時はかすかな種火蒸気（毎秒6粒）、最大噴射時は毎秒185粒（左右合計最大370粒/秒で480粒プールを高密度循環）
         let effectiveThrust = Math.max(0.0, Math.min(1.25, thrust));
         if (isSpinout) {
-          // 回転落下破綻時は炎が消え、ぷすぷす白い渦煙だけが出る
           effectiveThrust = 0.35;
         }
         const rate = effectiveThrust > 0.02
@@ -370,7 +374,7 @@
             : (0.48 + effectiveThrust * 0.56 + Math.random() * 0.24);
           const heat = isSpinout
             ? 0.0
-            : (effectiveThrust > 0.04 ? Math.min(1.0, 0.42 + effectiveThrust * 0.72) : 0.12);
+            : (effectiveThrust > 0.04 ? Math.min(1.0, 0.45 + effectiveThrust * 0.72) : 0.12);
 
           this.spawnParticle({
             x: pos.x + jetDirWorld.x * frac * 0.16 + rx * 0.18,
@@ -394,9 +398,6 @@
       emitOneNozzle(rightNozzleWorld, rightThrust, 'rightEmitCarry');
     }
 
-    /**
-     * 雲突破・燃料回収・着地バウンス時の放射状ソフトスプラット放出
-     */
     emitRadialBurst(worldPos, count, style) {
       const mode = style || 'cloud';
       for (let i = 0; i < count; i++) {
@@ -423,12 +424,16 @@
 
     update(dt, envState) {
       this.time += dt;
+      let groundY = 0.05;
+      let cloudFloorY = -999.0;
       if (envState) {
         if (typeof envState.groundY === 'number') {
-          this.material.uniforms.uGroundY.value = envState.groundY;
+          groundY = envState.groundY;
+          this.material.uniforms.uGroundY.value = groundY;
         }
         if (typeof envState.cloudFloorY === 'number') {
-          this.material.uniforms.uCloudFloorY.value = envState.cloudFloorY;
+          cloudFloorY = envState.cloudFloorY;
+          this.material.uniforms.uCloudFloorY.value = cloudFloorY;
         }
       }
 
@@ -449,16 +454,54 @@
         const i3 = i * 3;
         const age = this.ages[i];
 
-        // 空気抵抗による減速＋煙の緩やかな上昇浮力＋カール乱流揺らぎ
         const drag = Math.max(0.0, 1.0 - dt * 2.4);
         const curlPhase = this.time * 4.2 + i * 0.37;
         this.velocities[i3] = this.velocities[i3] * drag + Math.sin(curlPhase) * 1.45 * dt;
         this.velocities[i3 + 1] = this.velocities[i3 + 1] * drag + (0.85 + age * 1.4) * dt;
         this.velocities[i3 + 2] = this.velocities[i3 + 2] * drag + Math.cos(curlPhase * 0.83) * 1.45 * dt;
 
-        this.positions[i3] += this.velocities[i3] * dt;
-        this.positions[i3 + 1] += this.velocities[i3 + 1] * dt;
-        this.positions[i3 + 2] += this.velocities[i3 + 2] * dt;
+        let nx = this.positions[i3] + this.velocities[i3] * dt;
+        let ny = this.positions[i3 + 1] + this.velocities[i3 + 1] * dt;
+        let nz = this.positions[i3 + 2] + this.velocities[i3 + 2] * dt;
+
+        // 発進台上面（|x|<3.4 && |z|<3.4 のとき y=0.36）または地上／積層雲クッション直上 0.38m 以内での横方向スプラット拡散
+        const onPad = (Math.abs(nx) < 3.4 && Math.abs(nz) < 3.4);
+        const deckSurfaceY = onPad ? Math.max(groundY, 0.36) : groundY;
+        let hitFloorY = null;
+
+        if (ny < deckSurfaceY + 0.38 && ny > deckSurfaceY - 0.35 && this.velocities[i3 + 1] < 0.2) {
+          hitFloorY = deckSurfaceY;
+        } else if (cloudFloorY > -500.0 && ny < cloudFloorY + 0.38 && ny > cloudFloorY - 0.30 && this.velocities[i3 + 1] < 0.2) {
+          hitFloorY = cloudFloorY;
+        }
+
+        if (hitFloorY !== null) {
+          const proximity = Math.max(0.0, Math.min(1.0, 1.0 - (ny - hitFloorY) / 0.38));
+          const downSpeed = Math.max(0.0, -this.velocities[i3 + 1]);
+          this.velocities[i3 + 1] *= Math.max(0.0, 1.0 - dt * 14.0 * (0.4 + proximity));
+          if (ny < hitFloorY + 0.08) {
+            ny = hitFloorY + 0.08;
+            this.velocities[i3 + 1] = Math.max(0.05, this.velocities[i3 + 1]);
+          }
+
+          let rx = nx - this.lastPlumeCenterX;
+          let rz = nz - this.lastPlumeCenterZ;
+          let rLen = Math.hypot(rx, rz);
+          if (rLen < 0.02) {
+            const rndAng = i * 2.39996 + this.time;
+            rx = Math.cos(rndAng);
+            rz = Math.sin(rndAng);
+            rLen = 1.0;
+          }
+          const push = (2.8 + downSpeed * 0.72) * proximity * dt * 4.2;
+          this.velocities[i3] += (rx / rLen) * push;
+          this.velocities[i3 + 2] += (rz / rLen) * push;
+          this.growRates[i] = Math.min(3.6, this.growRates[i] + proximity * dt * 1.4);
+        }
+
+        this.positions[i3] = nx;
+        this.positions[i3 + 1] = ny;
+        this.positions[i3 + 2] = nz;
 
         this.sizes[i] = this.baseSizes[i] * (1.0 + age * this.growRates[i]);
         this.rotations[i] += this.spinRates[i] * dt;
