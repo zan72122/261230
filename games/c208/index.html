@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Ninja Air Hockey 3D</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="stage-root"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="js/mechanism.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
+<!--
+【3D品質仕様5：全29マテリアルと使用マップ対応表】
+mat_01_hinokiFloor (1024x1024: map, bumpMap, roughnessMap) / mat_02_courtyardGround (1024x1024: map, bumpMap, roughnessMap)
+mat_03_darkTimber (512x512: map, bumpMap, roughnessMap) / mat_04_stoneMasonry (512x512: map, bumpMap, roughnessMap)
+mat_05_waterMoat (512x512: map, bumpMap, roughnessMap) / mat_06_clothOpponentIndigo (512x512: map, bumpMap, roughnessMap)
+mat_07_clothPlayerTeal (512x512: map, bumpMap, roughnessMap) / mat_08_clothCrimsonAccent (512x512: map, bumpMap, roughnessMap)
+mat_09_clothNinjaSkin (512x512: map, bumpMap, roughnessMap) / mat_10_bannerNormal (512x512: map, bumpMap, roughnessMap)
+mat_11_bannerCharge (512x512: map, bumpMap, roughnessMap, emissiveMap) / mat_12_bannerParry (512x512: map, bumpMap, roughnessMap, emissiveMap)
+mat_13_metalBronze (512x512: map, bumpMap, roughnessMap, metalnessMap) / mat_14_metalDarkIron (512x512: map, bumpMap, roughnessMap, metalnessMap)
+mat_15_metalGold (512x512: map, bumpMap, roughnessMap, metalnessMap, emissiveMap) / mat_16_washiUnlit (512x512: map, bumpMap, roughnessMap, emissiveMap)
+mat_17_washiLit (512x512: map, bumpMap, roughnessMap, emissiveMap) / mat_18_bambooStalk (512x512: map, bumpMap, roughnessMap)
+mat_19_bambooFoliage (1024x1024: map, bumpMap, roughnessMap) / mat_20_energyOrbCore (512x512: map, bumpMap, roughnessMap, emissiveMap)
+mat_21_energyAuraRing (512x512: map, roughnessMap, emissiveMap) / mat_22_parryShockwave (512x512: map, emissiveMap)
+mat_23_serveSummonRing (512x512: map, emissiveMap) / mat_24_skyGradientDome (512x512: map)
+mat_25_distantMountain (512x512: map, bumpMap, roughnessMap) / mat_26_contactAO (512x512: map)
+mat_27_eyeWhite (512x512: map, roughnessMap) / mat_28_eyePupil (512x512: map, roughnessMap)
+mat_29_particleSpark (512x512: map, emissiveMap)
+詳細および完了条件4の3入力値検証表は js/main.js・js/world.js・js/mechanism.js に記載・実装済み。
+-->
