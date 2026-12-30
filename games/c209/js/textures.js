@@ -1,22 +1,24 @@
 /**
  * js/textures.js
- * 実行時プロシージャルテクスチャ生成モジュール
- * - 地面（草・土）：1024x1024（map / bumpMap / roughnessMap）
+ * 実行時プロシージャルテクスチャ生成モジュール（sRGB / Linear 色空間厳密分離・異方性フィルタ対応）
+ * - 地面（草・土・クローバー・小石）：1024x1024（map / bumpMap / roughnessMap）
  * - 木目（樹皮・加工木）：512x512（map / bumpMap / roughnessMap）
- * - 石・レンガ（石畳・自然石）：512x512（map / bumpMap / roughnessMap）
- * - 布（織り布・ハーネス）：512x512（map / bumpMap / roughnessMap）
- * - 金属（ブラッシュド鋼・真鍮）：512x512（map / bumpMap / roughnessMap）
- * - 水面（池の波紋・コースティクス）：512x512（map / bumpMap / roughnessMap）
- * - 追加素材（ハムスター毛並み、立体雲、ひまわり種殻、星結晶、三日月、液体燃料、接触影AO）：すべて 512x512
+ * - 切り株断面（同心円年輪・心材/辺材・乾燥割れ目）：512x512（map / bumpMap / roughnessMap）
+ * - 石畳・石積み（加工石材・暗い目地）：512x512（map / bumpMap / roughnessMap）
+ * - 自然岩（層状節理・花崗岩粒子・苔パッチ）：512x512（map / bumpMap / roughnessMap）
+ * - 布（織り目・金茶ステッチ茜布）：512x512（map / bumpMap / roughnessMap）
+ * - 金属（熱焼けテンパー付きブラッシュド鋼・鏡面寄り真鍮）：512x512（map / bumpMap / roughnessMap）
+ * - 水面（波紋・コースティクス）：512x512（map / bumpMap / roughnessMap）
+ * - 追加素材（ハムスター毛並み、立体積雲、ひまわり種殻、葉脈、花弁、星結晶、三日月、液体燃料、乗算接触影AO）：すべて 512x512
  */
 (function (global) {
   'use strict';
 
   const HamsterJet = (global.HamsterJet = global.HamsterJet || {});
 
-  // 決定論的ハッシュ＆2Dバリューノイズ／FBM／ボロノイ関数
+  // 決定論的ハッシュ＆2D周期バリューノイズ／FBM／ボロノイ関数
   function hash2(x, y, seed) {
-    let n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123;
+    const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453123;
     return n - Math.floor(n);
   }
 
@@ -28,7 +30,7 @@
     const ux = fx * fx * (3.0 - 2.0 * fx);
     const uy = fy * fy * (3.0 - 2.0 * fy);
 
-    const wrap = (v, p) => ((v % p) + p) % p;
+    const wrap = function (v, p) { return ((v % p) + p) % p; };
     const x0 = wrap(ix, periodX);
     const x1 = wrap(ix + 1, periodX);
     const y0 = wrap(iy, periodY);
@@ -88,6 +90,15 @@
     return v < 0 ? 0 : v > 255 ? 255 : v | 0;
   }
 
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function smoothstep(e0, e1, x) {
+    const t = Math.max(0.0, Math.min(1.0, (x - e0) / (e1 - e0)));
+    return t * t * (3.0 - 2.0 * t);
+  }
+
   function makeCanvas(size) {
     const canvas = document.createElement('canvas');
     canvas.width = size;
@@ -95,11 +106,17 @@
     return canvas;
   }
 
-  function wrapTexture(canvas, repeatX, repeatY) {
+  /**
+   * カラーマップ (sRGBEncoding) と非カラーデータマップ (LinearEncoding) を厳密分離し、
+   * 斜め奥の地面・石畳のボケを防ぐ異方性フィルタリング (anisotropy = 8) を設定する。
+   */
+  function wrapTexture(canvas, repeatX, repeatY, isColorMap) {
     const tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     tex.repeat.set(repeatX || 1, repeatY || 1);
+    tex.encoding = isColorMap ? THREE.sRGBEncoding : THREE.LinearEncoding;
+    tex.anisotropy = 8;
     tex.needsUpdate = true;
     return tex;
   }
@@ -152,67 +169,178 @@
     roughCtx.putImageData(roughImg, 0, 0);
 
     return {
-      colCanvas,
-      bumpCanvas,
-      roughCanvas,
-      map: wrapTexture(colCanvas, repeatX, repeatY),
-      bumpMap: wrapTexture(bumpCanvas, repeatX, repeatY),
-      roughnessMap: wrapTexture(roughCanvas, repeatX, repeatY)
+      colCanvas: colCanvas,
+      bumpCanvas: bumpCanvas,
+      roughCanvas: roughCanvas,
+      map: wrapTexture(colCanvas, repeatX, repeatY, true),
+      bumpMap: wrapTexture(bumpCanvas, repeatX, repeatY, false),
+      roughnessMap: wrapTexture(roughCanvas, repeatX, repeatY, false)
     };
   }
 
-  // 1. 地面（草・土）プロシージャルテクスチャ (1024x1024)
+  // 境界をまたいでシームレスにキャンバス描画するための9近傍ラップヘルパー
+  function drawWrapped(sz, margin, x, y, drawCb) {
+    const oxList = [0];
+    const oyList = [0];
+    if (x < margin) oxList.push(sz);
+    else if (x > sz - margin) oxList.push(-sz);
+    if (y < margin) oyList.push(sz);
+    else if (y > sz - margin) oyList.push(-sz);
+
+    for (let ix = 0; ix < oxList.length; ix++) {
+      for (let iy = 0; iy < oyList.length; iy++) {
+        drawCb(x + oxList[ix], y + oyList[iy]);
+      }
+    }
+  }
+
+  // 1. 地面（草・土・クローバー・小石）プロシージャルテクスチャ (1024x1024, repeat 14x14)
   function createGrassSoilTexture(size) {
     const sz = size || 1024;
-    const trio = buildMapTrio(sz, 10, 10, function (u, v, x, y, out) {
-      const patch = fbm2D(u, v, 6, 4, 11);
-      const micro = fbm2D(u, v, 32, 3, 37);
-      const blade = valueNoise2D(u * 96, v * 48, 96, 48, 73);
-      const soilMask = Math.max(0, Math.min(1, (0.39 - patch) * 4.2));
+    const trio = buildMapTrio(sz, 14, 14, function (u, v, x, y, out) {
+      const macro = fbm2D(u, v, 4, 4, 11);
+      const tuft = fbm2D(u, v, 14, 3, 29);
+      const micro = fbm2D(u, v, 36, 3, 37);
+      const blade = valueNoise2D(u * 112, v * 56, 112, 56, 73);
+      const soilMask = smoothstep(0.37, 0.24, macro * 0.72 + tuft * 0.28);
 
-      // 飽和した豊かな草緑〜深森緑と温かみのある赤土のブレンド（パステル一色・白飛び回避）
-      const grassR = 42 + patch * 46 + blade * 28;
-      const grassG = 108 + patch * 64 + micro * 32;
-      const grassB = 34 + patch * 24 + blade * 14;
+      // 根元の深い暗緑 RGB(22, 62, 20) から陽の当たる若草色 RGB(118, 176, 48) までの広い明暗・彩度幅
+      const grassMix = Math.max(0.0, Math.min(1.0, macro * 0.46 + tuft * 0.32 + blade * 0.32 - 0.06));
+      const grassR = lerp(22, 118, grassMix) + (micro - 0.5) * 14;
+      const grassG = lerp(62, 176, grassMix) + (micro - 0.5) * 18;
+      const grassB = lerp(20, 48, grassMix) + (blade - 0.5) * 10;
 
-      const soilR = 112 + micro * 42;
-      const soilG = 78 + micro * 30;
-      const soilB = 46 + micro * 18;
+      // 湿り気のある豊かな赤褐色土粒
+      const soilR = 76 + micro * 46 + tuft * 14;
+      const soilG = 50 + micro * 32 + tuft * 10;
+      const soilB = 30 + micro * 20 + tuft * 6;
 
-      out.r = grassR * (1 - soilMask) + soilR * soilMask;
-      out.g = grassG * (1 - soilMask) + soilG * soilMask;
-      out.b = grassB * (1 - soilMask) + soilB * soilMask;
-      out.bump = (blade * 0.65 + micro * 0.35) * (1 - soilMask * 0.4) * 245;
-      out.rough = 175 + soilMask * 48 + (1 - blade) * 28;
+      out.r = lerp(grassR, soilR, soilMask);
+      out.g = lerp(grassG, soilG, soilMask);
+      out.b = lerp(grassB, soilB, soilMask);
+      out.bump = lerp(55 + blade * 135 + tuft * 45, 38 + micro * 92, soilMask);
+      // 草部 roughness: 190〜232、湿った土粒部 roughness: 148〜185
+      const grassRough = 190 + (1.0 - blade) * 26 + (1.0 - tuft) * 16;
+      const soilRough = 148 + micro * 37;
+      out.rough = lerp(grassRough, soilRough, soilMask);
     });
 
-    // さらに1024キャンバス上に細密な草ブレードとクローバー小葉を重ね描き
     const ctx = trio.colCanvas.getContext('2d');
     const bCtx = trio.bumpCanvas.getContext('2d');
-    for (let i = 0; i < 2400; i++) {
+    const rCtx = trio.roughCanvas.getContext('2d');
+
+    // (a) 草ブレード 3,600本（暗緑シェード層と明緑ハイライト層の2層重ね）
+    ctx.lineCap = 'round';
+    bCtx.lineCap = 'round';
+    for (let i = 0; i < 3600; i++) {
       const bx = hash2(i, 1, 101) * sz;
       const by = hash2(i, 2, 101) * sz;
-      const len = 7 + hash2(i, 3, 101) * 14;
-      const tilt = (hash2(i, 4, 101) - 0.5) * 9;
-      const shade = hash2(i, 5, 101);
-      ctx.strokeStyle = shade > 0.5
-        ? 'rgba(108, 178, 56, 0.48)'
-        : 'rgba(28, 86, 32, 0.52)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(bx, by);
-      ctx.quadraticCurveTo(bx + tilt * 0.5, by - len * 0.5, bx + tilt, by - len);
-      ctx.stroke();
+      const len = 8.0 + hash2(i, 3, 101) * 10.0; // 8〜18px
+      const lw = 1.2 + hash2(i, 6, 101) * 1.0;   // 1.2〜2.2px
+      const tilt = (hash2(i, 4, 101) - 0.5) * 11.0;
+      const isHighlight = hash2(i, 5, 101) > 0.46;
 
-      bCtx.strokeStyle = 'rgba(235, 235, 235, 0.38)';
-      bCtx.lineWidth = 1.5;
-      bCtx.beginPath();
-      bCtx.moveTo(bx, by);
-      bCtx.lineTo(bx + tilt, by - len);
-      bCtx.stroke();
+      const colStyle = isHighlight
+        ? 'rgba(136, 196, 62, 0.46)'
+        : 'rgba(16, 48, 18, 0.55)';
+      const bumpStyle = isHighlight
+        ? 'rgba(232, 232, 232, 0.36)'
+        : 'rgba(42, 42, 42, 0.32)';
+
+      drawWrapped(sz, 22, bx, by, function (wx, wy) {
+        ctx.strokeStyle = colStyle;
+        ctx.lineWidth = lw;
+        ctx.beginPath();
+        ctx.moveTo(wx, wy);
+        ctx.quadraticCurveTo(wx + tilt * 0.45, wy - len * 0.55, wx + tilt, wy - len);
+        ctx.stroke();
+
+        bCtx.strokeStyle = bumpStyle;
+        bCtx.lineWidth = lw;
+        bCtx.beginPath();
+        bCtx.moveTo(wx, wy);
+        bCtx.quadraticCurveTo(wx + tilt * 0.45, wy - len * 0.55, wx + tilt, wy - len);
+        bCtx.stroke();
+      });
     }
+
+    // (b) 三つ葉クローバー小葉パッチ 320組
+    for (let c = 0; c < 320; c++) {
+      const cx = hash2(c, 1, 131) * sz;
+      const cy = hash2(c, 2, 131) * sz;
+      const leafR = 3.0 + hash2(c, 3, 131) * 2.4;
+      const baseRot = hash2(c, 4, 131) * Math.PI * 2.0;
+      const bright = hash2(c, 5, 131);
+
+      drawWrapped(sz, 14, cx, cy, function (wx, wy) {
+        for (let k = 0; k < 3; k++) {
+          const ang = baseRot + (k * Math.PI * 2.0) / 3.0;
+          const lx = wx + Math.cos(ang) * (leafR * 0.92);
+          const ly = wy + Math.sin(ang) * (leafR * 0.92);
+
+          // 葉下の微小な暗緑落ち影
+          ctx.fillStyle = 'rgba(14, 42, 16, 0.45)';
+          ctx.beginPath();
+          ctx.arc(lx + 0.8, ly + 1.0, leafR * 0.72, 0, Math.PI * 2);
+          ctx.fill();
+
+          // クローバー小葉本体
+          ctx.fillStyle = bright > 0.5
+            ? 'rgba(86, 158, 44, 0.62)'
+            : 'rgba(42, 108, 34, 0.62)';
+          ctx.beginPath();
+          ctx.arc(lx, ly, leafR * 0.68, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 小葉の淡い斑紋リング
+          ctx.strokeStyle = 'rgba(164, 214, 88, 0.32)';
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.arc(lx, ly, leafR * 0.36, 0, Math.PI * 2);
+          ctx.stroke();
+
+          bCtx.fillStyle = 'rgba(218, 218, 218, 0.42)';
+          bCtx.beginPath();
+          ctx.arc(lx, ly, leafR * 0.62, 0, Math.PI * 2);
+          bCtx.arc(lx, ly, leafR * 0.62, 0, Math.PI * 2);
+          bCtx.fill();
+        }
+      });
+    }
+
+    // (c) 小石粒 180個（湿った土粒感と微細なハイライト）
+    for (let p = 0; p < 180; p++) {
+      const px = hash2(p, 1, 163) * sz;
+      const py = hash2(p, 2, 163) * sz;
+      const pr = 1.6 + hash2(p, 3, 163) * 2.4;
+      const tone = 104 + Math.floor(hash2(p, 4, 163) * 44);
+
+      drawWrapped(sz, 10, px, py, function (wx, wy) {
+        ctx.fillStyle = 'rgba(24, 20, 14, 0.48)';
+        ctx.beginPath();
+        ctx.arc(wx + 0.9, wy + 1.0, pr, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = 'rgba(' + (tone + 8) + ',' + (tone + 2) + ',' + (tone - 10) + ', 0.72)';
+        ctx.beginPath();
+        ctx.arc(wx, wy, pr * 0.88, 0, Math.PI * 2);
+        ctx.fill();
+
+        bCtx.fillStyle = 'rgba(242, 242, 242, 0.52)';
+        bCtx.beginPath();
+        bCtx.arc(wx, wy, pr * 0.85, 0, Math.PI * 2);
+        bCtx.fill();
+
+        rCtx.fillStyle = 'rgba(154, 154, 154, 0.65)';
+        rCtx.beginPath();
+        rCtx.arc(wx, wy, pr, 0, Math.PI * 2);
+        rCtx.fill();
+      });
+    }
+
     trio.map.needsUpdate = true;
     trio.bumpMap.needsUpdate = true;
+    trio.roughnessMap.needsUpdate = true;
     return trio;
   }
 
@@ -221,51 +349,164 @@
     const sz = size || 512;
     return buildMapTrio(sz, 2, 2, function (u, v, x, y, out) {
       const warp = fbm2D(u, v, 4, 4, isCarvedTimber ? 211 : 151);
-      const grainFreq = isCarvedTimber ? 18.0 : 28.0;
-      const ring = 0.5 + 0.5 * Math.sin((u * grainFreq + warp * 4.5) * Math.PI * 2.0);
-      const fineFiber = valueNoise2D(u * 120, v * 20, 120, 20, 193);
-      const crevice = Math.pow(ring, isCarvedTimber ? 1.6 : 2.6);
+      const grainFreq = isCarvedTimber ? 16.0 : 26.0;
+      const ring = 0.5 + 0.5 * Math.sin((u * grainFreq + warp * 4.2) * Math.PI * 2.0);
+      const fineFiber = valueNoise2D(u * 128, v * 22, 128, 22, 193);
+      const crevice = Math.pow(ring, isCarvedTimber ? 1.55 : 2.8);
 
       if (isCarvedTimber) {
         // 温かみのある琥珀〜栗色の加工木材
-        out.r = 122 + crevice * 68 + fineFiber * 18;
-        out.g = 72 + crevice * 46 + fineFiber * 12;
-        out.b = 34 + crevice * 22 + fineFiber * 8;
-        out.bump = 95 + crevice * 115 + fineFiber * 35;
-        out.rough = 138 + (1 - crevice) * 58;
+        out.r = 108 + crevice * 76 + fineFiber * 18;
+        out.g = 62 + crevice * 52 + fineFiber * 12;
+        out.b = 28 + crevice * 24 + fineFiber * 8;
+        out.bump = 92 + crevice * 118 + fineFiber * 34;
+        out.rough = 148 + (1.0 - crevice) * 56;
       } else {
-        // 深い陰影を持つ樹皮
-        out.r = 78 + crevice * 58 + fineFiber * 16;
-        out.g = 48 + crevice * 36 + fineFiber * 10;
-        out.b = 26 + crevice * 18 + fineFiber * 6;
-        out.bump = 45 + crevice * 175 + fineFiber * 30;
-        out.rough = 178 + (1 - crevice) * 62;
+        // 深い溝の暗部を持つマットな樹皮
+        out.r = 52 + crevice * 74 + fineFiber * 14;
+        out.g = 32 + crevice * 46 + fineFiber * 9;
+        out.b = 18 + crevice * 24 + fineFiber * 5;
+        out.bump = 32 + crevice * 188 + fineFiber * 28;
+        out.rough = 204 + (1.0 - crevice) * 42;
       }
     });
   }
 
-  // 3. 石・レンガ（石畳・石積み）プロシージャルテクスチャ (512x512)
+  // 2b. 切り株断面専用テクスチャ（同心円年輪22重・心材/辺材・樹皮外縁・放射乾燥割れ目3本：512x512）
+  function createWoodEndGrainTexture(size) {
+    const sz = size || 512;
+    const crackAngles = [0.42, 2.38, 4.55];
+    const crackLengths = [0.41, 0.36, 0.39];
+
+    return buildMapTrio(sz, 1, 1, function (u, v, x, y, out) {
+      const dx = u - 0.5;
+      const dy = v - 0.5;
+      const rawR = Math.hypot(dx, dy);
+      const ang = Math.atan2(dy, dx);
+      const warp = fbm2D(u, v, 6, 4, 257);
+      const rayGrain = valueNoise2D((ang / (Math.PI * 2) + 0.5) * 96, rawR * 24, 96, 24, 271);
+
+      const r = Math.max(0.0, rawR + (warp - 0.5) * 0.036);
+      // 22重の同心円年輪
+      const ringWave = 0.5 + 0.5 * Math.cos(r * 22.0 * Math.PI * 2.0 * 2.15);
+      const lateWood = Math.pow(1.0 - ringWave, 2.4);
+
+      // 心材 RGB(132, 78, 40) から明るい辺材 RGB(206, 158, 98) への遷移
+      const sapMix = smoothstep(0.11, 0.38, r);
+      let baseR = lerp(132, 206, sapMix) - lateWood * 38 + (rayGrain - 0.5) * 16;
+      let baseG = lerp(78, 158, sapMix) - lateWood * 30 + (rayGrain - 0.5) * 12;
+      let baseB = lerp(40, 98, sapMix) - lateWood * 20 + (rayGrain - 0.5) * 8;
+      let bumpVal = 152 - lateWood * 62 + rayGrain * 22;
+      let roughVal = 186 + lateWood * 34;
+
+      // 中心から放射状に走る乾燥割れ目3本
+      let crackMask = 0.0;
+      for (let k = 0; k < 3; k++) {
+        let dAng = Math.abs(ang - crackAngles[k] + Math.sin(rawR * 18.0 + k) * 0.05);
+        if (dAng > Math.PI) dAng = Math.PI * 2.0 - dAng;
+        const arcDist = dAng * Math.max(0.02, rawR);
+        const width = 0.0085 * (1.0 - rawR / crackLengths[k]);
+        if (rawR < crackLengths[k] && width > 0.0 && arcDist < width) {
+          crackMask = Math.max(crackMask, 1.0 - arcDist / width);
+        }
+      }
+
+      if (crackMask > 0.0) {
+        const cm = smoothstep(0.0, 0.85, crackMask);
+        baseR = lerp(baseR, 36, cm);
+        baseG = lerp(baseG, 20, cm);
+        baseB = lerp(baseB, 11, cm);
+        bumpVal = lerp(bumpVal, 18, cm);
+        roughVal = lerp(roughVal, 238, cm);
+      }
+
+      // 外周 r > 0.44 の暗い樹皮縁 RGB(58, 34, 18)
+      const barkRim = smoothstep(0.425, 0.455, r);
+      if (barkRim > 0.0) {
+        const barkRoughNoise = valueNoise2D(u * 48, v * 48, 48, 48, 283);
+        baseR = lerp(baseR, 58 + (barkRoughNoise - 0.5) * 18, barkRim);
+        baseG = lerp(baseG, 34 + (barkRoughNoise - 0.5) * 12, barkRim);
+        baseB = lerp(baseB, 18 + (barkRoughNoise - 0.5) * 8, barkRim);
+        bumpVal = lerp(bumpVal, 75 + barkRoughNoise * 95, barkRim);
+        roughVal = lerp(roughVal, 224, barkRim);
+      }
+
+      out.r = baseR;
+      out.g = baseG;
+      out.b = baseB;
+      out.bump = bumpVal;
+      out.rough = roughVal;
+    });
+  }
+
+  // 3. 石・レンガ（加工石畳・石積み）プロシージャルテクスチャ (512x512)
   function createStoneMasonryTexture(size) {
     const sz = size || 512;
     return buildMapTrio(sz, 3, 3, function (u, v, x, y, out) {
       const w = worley2D(u, v, 7, 307);
       const grit = fbm2D(u, v, 24, 4, 331);
       const speckle = valueNoise2D(u * 96, v * 96, 96, 96, 353);
-      const mortar = w.edge < 0.065 ? (1.0 - w.edge / 0.065) : 0.0;
+      const mortar = w.edge < 0.072 ? Math.pow(1.0 - w.edge / 0.072, 0.75) : 0.0;
+      const bevelShade = smoothstep(0.05, 0.16, w.edge);
 
-      const stoneTone = 96 + w.id * 52 + grit * 38 + (speckle - 0.5) * 26;
-      const warmTint = (w.id - 0.5) * 18;
+      const stoneTone = (88 + w.id * 56 + grit * 38 + (speckle - 0.5) * 26) * (0.82 + 0.18 * bevelShade);
+      const warmTint = (w.id - 0.45) * 22;
 
       const sr = stoneTone + warmTint;
       const sg = stoneTone - 2;
-      const sb = stoneTone - warmTint * 0.7 - 6;
+      const sb = stoneTone - warmTint * 0.65 - 6;
 
-      // 目地は暗い深灰褐色で引き締める
-      out.r = sr * (1 - mortar) + 52 * mortar;
-      out.g = sg * (1 - mortar) + 49 * mortar;
-      out.b = sb * (1 - mortar) + 46 * mortar;
-      out.bump = (1.0 - mortar) * (145 + grit * 85) + mortar * 24;
-      out.rough = 152 + grit * 64 + mortar * 35;
+      // 目地は引き締まった深暗灰褐色 RGB(36, 34, 32)
+      out.r = sr * (1.0 - mortar) + 36 * mortar;
+      out.g = sg * (1.0 - mortar) + 34 * mortar;
+      out.b = sb * (1.0 - mortar) + 32 * mortar;
+      out.bump = (1.0 - mortar) * (120 + bevelShade * 45 + grit * 75) + mortar * 16;
+      out.rough = 154 + grit * 60 + mortar * 38;
+    });
+  }
+
+  // 3b. 自然岩専用テクスチャ（層状節理ストラタ縞・花崗岩粒子・苔地衣類パッチ：512x512）
+  function createNaturalRockTexture(size) {
+    const sz = size || 512;
+    return buildMapTrio(sz, 2, 2, function (u, v, x, y, out) {
+      const fbm = fbm2D(u, v, 5, 4, 367);
+      const micro = fbm2D(u, v, 28, 3, 379);
+      const mineral = valueNoise2D(u * 128, v * 128, 128, 128, 389);
+      const fracture = worley2D(u, v, 5, 397);
+
+      // 層状の節理（ストラタ縞）
+      const strataWave = Math.sin((v * 9.0 + fbm * 2.8) * Math.PI);
+      const strataLedge = 0.5 + 0.5 * strataWave;
+      const crack = Math.max(
+        smoothstep(0.08, 0.01, Math.abs(strataWave)),
+        smoothstep(0.055, 0.008, fracture.edge) * 0.85
+      );
+
+      // 暗部クラック RGB(42, 44, 48) 〜 岩肌 RGB(138, 134, 126)
+      const rockMix = Math.max(0.0, Math.min(1.0, strataLedge * 0.45 + fbm * 0.35 + micro * 0.25));
+      const speckle = (mineral > 0.76 ? 18 : mineral < 0.22 ? -16 : 0);
+      let rr = lerp(68, 138, rockMix) + speckle;
+      let rg = lerp(68, 134, rockMix) + speckle;
+      let rb = lerp(70, 126, rockMix) + speckle * 0.85;
+
+      // 上面寄りの苔・地衣類パッチ RGB(84, 112, 58)
+      const mossNoise = fbm2D(u + 0.23, v + 0.11, 7, 3, 401);
+      const mossMask = smoothstep(0.54, 0.72, mossNoise + (1.0 - v) * 0.24) * (1.0 - crack);
+      rr = lerp(rr, 84 + (micro - 0.5) * 18, mossMask);
+      rg = lerp(rg, 112 + (micro - 0.5) * 24, mossMask);
+      rb = lerp(rb, 58 + (micro - 0.5) * 14, mossMask);
+
+      // クラック暗部を引き締める
+      rr = lerp(rr, 42, crack);
+      rg = lerp(rg, 44, crack);
+      rb = lerp(rb, 48, crack);
+
+      out.r = rr;
+      out.g = rg;
+      out.b = rb;
+      out.bump = lerp(110 + strataLedge * 72 + micro * 52, 22, crack);
+      // roughness: 168〜238
+      out.rough = clampByte(168 + (1.0 - strataLedge) * 34 + mossMask * 26 + crack * 24 + micro * 14);
     });
   }
 
@@ -279,7 +520,6 @@
       const weave = checker ? warpThread : weftThread;
       const fold = fbm2D(u, v, 5, 3, 409);
 
-      // ステッチライン（金茶色の縫い目）
       const stitchBand = (Math.abs(v - 0.14) < 0.016 || Math.abs(v - 0.86) < 0.016);
       const stitchDash = Math.sin(u * Math.PI * 2 * 18) > 0.15;
       const isStitch = stitchBand && stitchDash;
@@ -289,64 +529,108 @@
         out.g = 186;
         out.b = 82;
         out.bump = 235;
-        out.rough = 135;
+        out.rough = 145;
       } else {
-        // 彩度の高い茜〜珊瑚赤と織り目の暗部
-        const shade = 0.62 + weave * 0.26 + fold * 0.18;
-        out.r = 188 * shade;
-        out.g = 46 * shade;
-        out.b = 42 * shade;
-        out.bump = 90 + weave * 125;
-        out.rough = 196 + (1 - weave) * 42;
+        const shade = 0.58 + weave * 0.28 + fold * 0.18;
+        out.r = 186 * shade;
+        out.g = 42 * shade;
+        out.b = 38 * shade;
+        out.bump = 86 + weave * 132;
+        out.rough = 208 + (1.0 - weave) * 34;
       }
     });
   }
 
-  // 5. 金属（ブラッシュド鋼・真鍮＋リベット継ぎ目）プロシージャルテクスチャ (512x512)
+  // 5. 金属（熱焼けテンパーカラー付きブラッシュド鋼・鏡面寄り真鍮＋リベット継ぎ目：512x512）
   function createBrushedMetalTexture(size, isBrass) {
     const sz = size || 512;
-    const trio = buildMapTrio(sz, 2, 2, function (u, v, x, y, out) {
-      const brush = valueNoise2D(u * 140, v * 12, 140, 12, isBrass ? 521 : 503);
-      const sheen = 0.5 + 0.5 * Math.sin((v * 2.0 + u * 0.5) * Math.PI * 2);
+    // 鋼はノズル下端 (v > 0.70) の熱焼けが上下反復しないよう repeatY = 1 に設定
+    const repY = isBrass ? 2 : 1;
+    const trio = buildMapTrio(sz, 2, repY, function (u, v, x, y, out) {
+      const brush = valueNoise2D(u * 156, v * 14, 156, 14, isBrass ? 521 : 503);
+      const sheen = 0.5 + 0.5 * Math.sin((v * 2.0 + u * 0.5) * Math.PI * 2.0);
       const patina = fbm2D(u, v, 8, 3, 547);
-      const seam = (Math.abs(v - 0.5) < 0.012 || Math.abs(u - 0.5) < 0.010) ? 1.0 : 0.0;
+      const seam = (Math.abs(v - 0.48) < 0.011 || Math.abs(u - 0.5) < 0.010) ? 1.0 : 0.0;
 
-      const base = 0.68 + brush * 0.22 + sheen * 0.12 - patina * 0.12;
+      const base = 0.72 + brush * 0.20 + sheen * 0.12 - patina * 0.10;
+      let mr, mg, mb;
+      let mRough = 38 + (1.0 - brush) * 32 + patina * 18; // 鏡面寄りの 38〜88
+
       if (isBrass) {
-        out.r = (218 * base) * (1 - seam * 0.45);
-        out.g = (166 * base) * (1 - seam * 0.45);
-        out.b = (68 * base) * (1 - seam * 0.45);
+        mr = 224 * base;
+        mg = 172 * base;
+        mb = 72 * base;
       } else {
-        // ジェットノズル下部にはわずかな熱焼けグラデーションも付与
-        const heat = Math.max(0, (v - 0.72) / 0.28);
-        out.r = (168 * base + heat * 36) * (1 - seam * 0.45);
-        out.g = (178 * base - heat * 12) * (1 - seam * 0.45);
-        out.b = (194 * base + heat * 22) * (1 - seam * 0.45);
+        mr = 178 * base;
+        mg = 188 * base;
+        mb = 204 * base;
+
+        // 鋼ノズル下端 (v > 0.70)：琥珀 #c98842 → 紫青 #6d5b8c → 煤暗部 #2c3344
+        if (v > 0.70) {
+          const ht = (v - 0.70) / 0.30;
+          let tr, tg, tb;
+          if (ht < 0.42) {
+            const k = ht / 0.42;
+            tr = lerp(mr, 201 * base, k);
+            tg = lerp(mg, 136 * base, k);
+            tb = lerp(mb, 66 * base, k);
+          } else if (ht < 0.76) {
+            const k = (ht - 0.42) / 0.34;
+            tr = lerp(201 * base, 109 * base, k);
+            tg = lerp(136 * base, 91 * base, k);
+            tb = lerp(66 * base, 140 * base, k);
+          } else {
+            const k = (ht - 0.76) / 0.24;
+            tr = lerp(109 * base, 44, k);
+            tg = lerp(91 * base, 51, k);
+            tb = lerp(140 * base, 68, k);
+            mRough = lerp(mRough, 152, k);
+          }
+          mr = tr;
+          mg = tg;
+          mb = tb;
+        }
       }
-      out.bump = seam > 0 ? 45 : (130 + brush * 75);
-      out.rough = seam > 0 ? 185 : (56 + (1 - brush) * 58 + patina * 32);
+
+      out.r = mr * (1.0 - seam * 0.50);
+      out.g = mg * (1.0 - seam * 0.50);
+      out.b = mb * (1.0 - seam * 0.50);
+      out.bump = seam > 0 ? 40 : (132 + brush * 78);
+      out.rough = seam > 0 ? 175 : clampByte(mRough);
     });
 
-    // リベット鋲を縁に沿って描画
+    // リベット鋲（色・バンプ・粗さ175を同期描画）
     const ctx = trio.colCanvas.getContext('2d');
     const bCtx = trio.bumpCanvas.getContext('2d');
+    const rCtx = trio.roughCanvas.getContext('2d');
     const rivetCount = 12;
     for (let i = 0; i < rivetCount; i++) {
       const rx = ((i + 0.5) / rivetCount) * sz;
-      [sz * 0.46, sz * 0.54].forEach(function (ry) {
-        ctx.fillStyle = isBrass ? 'rgba(248, 210, 118, 0.75)' : 'rgba(225, 232, 242, 0.75)';
+      [sz * 0.44, sz * 0.52].forEach(function (ry) {
+        ctx.fillStyle = 'rgba(28, 30, 36, 0.45)';
         ctx.beginPath();
-        ctx.arc(rx, ry, 5, 0, Math.PI * 2);
+        ctx.arc(rx + 1.0, ry + 1.2, 5.4, 0, Math.PI * 2);
         ctx.fill();
 
-        bCtx.fillStyle = 'rgb(245, 245, 245)';
+        ctx.fillStyle = isBrass ? 'rgba(248, 212, 120, 0.85)' : 'rgba(224, 232, 244, 0.85)';
+        ctx.beginPath();
+        ctx.arc(rx, ry, 4.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        bCtx.fillStyle = 'rgb(246, 246, 246)';
         bCtx.beginPath();
-        bCtx.arc(rx, ry, 5, 0, Math.PI * 2);
+        bCtx.arc(rx, ry, 4.8, 0, Math.PI * 2);
         bCtx.fill();
+
+        rCtx.fillStyle = 'rgb(175, 175, 175)';
+        rCtx.beginPath();
+        rCtx.arc(rx, ry, 6.2, 0, Math.PI * 2);
+        rCtx.fill();
       });
     }
     trio.map.needsUpdate = true;
     trio.bumpMap.needsUpdate = true;
+    trio.roughnessMap.needsUpdate = true;
     return trio;
   }
 
@@ -357,13 +641,13 @@
       const w1 = worley2D(u, v, 6, 613);
       const w2 = worley2D(u + 0.37, v + 0.21, 9, 641);
       const wave = 0.5 + 0.25 * Math.sin((u * 6 + v * 4) * Math.PI * 2) + 0.25 * Math.cos((u * 4 - v * 7) * Math.PI * 2);
-      const caustic = Math.pow(Math.max(0, 1.0 - Math.min(w1.edge, w2.edge) * 3.4), 2.4);
+      const caustic = Math.pow(Math.max(0, 1.0 - Math.min(w1.edge, w2.edge) * 3.5), 2.5);
 
-      out.r = 22 + wave * 28 + caustic * 115;
-      out.g = 112 + wave * 48 + caustic * 92;
-      out.b = 158 + wave * 46 + caustic * 70;
-      out.bump = 90 + wave * 95 + caustic * 65;
-      out.rough = 26 + (1.0 - caustic) * 32;
+      out.r = 16 + wave * 24 + caustic * 112;
+      out.g = 96 + wave * 44 + caustic * 94;
+      out.b = 136 + wave * 44 + caustic * 72;
+      out.bump = 92 + wave * 96 + caustic * 62;
+      out.rough = 18 + (1.0 - caustic) * 24;
     });
   }
 
@@ -372,39 +656,38 @@
     const sz = size || 512;
     const trio = buildMapTrio(sz, 2, 2, function (u, v, x, y, out) {
       const softCoat = fbm2D(u, v, 8, 4, isCreamBelly ? 719 : 701);
-      const strand = valueNoise2D(u * 90, v * 26, 90, 26, 733);
+      const strand = valueNoise2D(u * 96, v * 28, 96, 28, 733);
       if (isCreamBelly) {
-        out.r = 226 + softCoat * 22 + (strand - 0.5) * 14;
-        out.g = 205 + softCoat * 24 + (strand - 0.5) * 14;
-        out.b = 172 + softCoat * 22 + (strand - 0.5) * 12;
+        out.r = 224 + softCoat * 22 + (strand - 0.5) * 14;
+        out.g = 202 + softCoat * 24 + (strand - 0.5) * 14;
+        out.b = 168 + softCoat * 22 + (strand - 0.5) * 12;
       } else {
-        // 彩度のあるゴールデンアンバー〜シナモンブラウン
-        const dorsalShade = 0.78 + 0.22 * Math.sin(v * Math.PI);
-        out.r = (196 + softCoat * 42 + strand * 18) * dorsalShade;
-        out.g = (112 + softCoat * 34 + strand * 14) * dorsalShade;
-        out.b = (38 + softCoat * 20 + strand * 8) * dorsalShade;
+        const dorsalShade = 0.74 + 0.26 * Math.sin(v * Math.PI);
+        out.r = (194 + softCoat * 44 + strand * 18) * dorsalShade;
+        out.g = (108 + softCoat * 36 + strand * 14) * dorsalShade;
+        out.b = (34 + softCoat * 20 + strand * 8) * dorsalShade;
       }
-      out.bump = 105 + strand * 110 + softCoat * 35;
-      out.rough = 192 + (1 - strand) * 44;
+      out.bump = 98 + strand * 118 + softCoat * 36;
+      out.rough = 206 + (1.0 - strand) * 38;
     });
 
     const ctx = trio.colCanvas.getContext('2d');
     const bCtx = trio.bumpCanvas.getContext('2d');
-    for (let i = 0; i < 1800; i++) {
+    for (let i = 0; i < 2000; i++) {
       const fx = hash2(i, 1, 757) * sz;
       const fy = hash2(i, 2, 757) * sz;
       const flen = 6 + hash2(i, 3, 757) * 10;
       const dx = (hash2(i, 4, 757) - 0.5) * 4;
       ctx.strokeStyle = isCreamBelly
-        ? 'rgba(250, 238, 214, 0.36)'
-        : (hash2(i, 5, 757) > 0.45 ? 'rgba(242, 162, 72, 0.38)' : 'rgba(136, 68, 20, 0.34)');
+        ? 'rgba(248, 236, 210, 0.36)'
+        : (hash2(i, 5, 757) > 0.45 ? 'rgba(240, 158, 66, 0.40)' : 'rgba(122, 58, 16, 0.38)');
       ctx.lineWidth = 1.3;
       ctx.beginPath();
       ctx.moveTo(fx, fy);
       ctx.lineTo(fx + dx, fy + flen);
       ctx.stroke();
 
-      bCtx.strokeStyle = 'rgba(225, 225, 225, 0.28)';
+      bCtx.strokeStyle = 'rgba(228, 228, 228, 0.32)';
       bCtx.lineWidth = 1.2;
       bCtx.beginPath();
       bCtx.moveTo(fx, fy);
@@ -416,56 +699,67 @@
     return trio;
   }
 
-  // 8. 立体雲テクスチャ（白飛びしない藍白〜暖白の陰影渦巻き：512x512）
+  // 8. 立体積雲テクスチャ（上部暖白 RGB(246, 244, 238) 〜 渦谷間の青灰陰影 RGB(154, 174, 204)：512x512）
   function createCloudPuffTexture(size) {
     const sz = size || 512;
     return buildMapTrio(sz, 2, 2, function (u, v, x, y, out) {
       const billow = fbm2D(u, v, 5, 4, 809);
       const w = worley2D(u, v, 5, 823);
-      const puff = Math.max(0, 1.0 - w.d1 * 0.85) * 0.55 + billow * 0.45;
-      // 純白255ベタ塗りを避け、青空の反射を含む豊かな立体陰影を持たせる
-      out.r = 192 + puff * 46;
-      out.g = 204 + puff * 40;
-      out.b = 224 + puff * 24;
-      out.bump = 90 + puff * 145;
-      out.rough = 205 + (1 - puff) * 38;
+      const ridge = Math.pow(Math.max(0.0, 1.0 - w.d1 * 0.92), 1.25);
+      const puff = Math.max(0.0, Math.min(1.0, ridge * 0.58 + billow * 0.42));
+
+      out.r = lerp(154, 246, puff);
+      out.g = lerp(174, 244, puff);
+      out.b = lerp(204, 238, puff);
+      out.bump = 76 + puff * 164;
+      out.rough = 214 + (1.0 - puff) * 32;
     });
   }
 
-  // 9. ひまわり種シェル＆植物葉脈＆花弁＆星結晶・月面・液体燃料・接触影AO（各512x512）
+  // 9. ひまわり種シェル＆植物葉脈＆花弁＆星結晶・月面・液体燃料・乗算接触影AO（各512x512）
   function createSunflowerSeedTexture(size) {
     const sz = size || 512;
     return buildMapTrio(sz, 2, 1, function (u, v, x, y, out) {
       const stripe = 0.5 + 0.5 * Math.cos(u * Math.PI * 2 * 7.0);
       const sharpStripe = Math.pow(stripe, 1.8);
       const grain = valueNoise2D(u * 64, v * 128, 64, 128, 857);
-      out.r = 54 + sharpStripe * 168 + grain * 18;
-      out.g = 42 + sharpStripe * 148 + grain * 15;
-      out.b = 32 + sharpStripe * 110 + grain * 12;
-      out.bump = 95 + sharpStripe * 115 + grain * 35;
-      out.rough = 118 + (1 - sharpStripe) * 65;
+      out.r = 42 + sharpStripe * 176 + grain * 18;
+      out.g = 32 + sharpStripe * 154 + grain * 15;
+      out.b = 24 + sharpStripe * 116 + grain * 12;
+      out.bump = 92 + sharpStripe * 120 + grain * 34;
+      out.rough = 112 + (1.0 - sharpStripe) * 68;
     });
   }
 
   function createFoliageTexture(size, isFlowerPetal) {
     const sz = size || 512;
     return buildMapTrio(sz, 1, 1, function (u, v, x, y, out) {
-      const vein = Math.abs(Math.sin((u * 8 + v * 6) * Math.PI));
       const n = fbm2D(u, v, 10, 3, isFlowerPetal ? 881 : 863);
       if (isFlowerPetal) {
-        const radial = Math.hypot(u - 0.5, v - 0.5) * 2.0;
-        const centerGlow = Math.max(0, 1.0 - radial * 1.4);
-        out.r = 228 - radial * 24 + n * 18;
-        out.g = 118 + centerGlow * 95 + n * 22;
-        out.b = 52 + (1 - centerGlow) * 44;
-        out.bump = 115 + vein * 85;
-        out.rough = 148 + n * 48;
+        // InstancedMesh.setColorAt（暖白・黄金・珊瑚ピンク）が鮮やかに発色するアイボリー花弁脈テクスチャ
+        const dx = u - 0.5;
+        const dy = v - 0.5;
+        const radial = Math.min(1.0, Math.hypot(dx, dy) * 2.0);
+        const ang = Math.atan2(dy, dx);
+        const petalVein = 0.5 + 0.5 * Math.sin(ang * 28.0 + radial * 6.0);
+        const baseHoney = Math.max(0.0, 1.0 - radial * 1.85);
+
+        out.r = 244 + petalVein * 8 + (n - 0.5) * 10;
+        out.g = 240 - baseHoney * 18 + petalVein * 8 + (n - 0.5) * 10;
+        out.b = 234 - baseHoney * 48 + petalVein * 6 + (n - 0.5) * 8;
+        out.bump = 118 + petalVein * 76 + n * 24;
+        out.rough = 118 + (1.0 - petalVein) * 32 + n * 24;
       } else {
-        out.r = 46 + n * 42 + vein * 18;
-        out.g = 128 + n * 54 + vein * 24;
-        out.b = 38 + n * 22;
-        out.bump = 100 + vein * 110;
-        out.rough = 156 + (1 - vein) * 48;
+        // 葉・草タフト用：Canvas下端(v=1 => UV.y=0 根元)を暗緑、上端(v=0 => UV.y=1 葉先)を明るい若草色にシェーディング
+        const tipFactor = 1.0 - v; // 0(根元) .. 1(葉先)
+        const midrib = Math.exp(-Math.abs(u - 0.5) * 14.0);
+        const sideVein = Math.abs(Math.sin((Math.abs(u - 0.5) * 10.0 - tipFactor * 7.0) * Math.PI));
+
+        out.r = lerp(34, 134, tipFactor * 0.82 + n * 0.18) + sideVein * 14 + midrib * 16;
+        out.g = lerp(74, 198, tipFactor * 0.80 + n * 0.20) + sideVein * 20 + midrib * 18;
+        out.b = lerp(28, 62, tipFactor * 0.75 + n * 0.25) + sideVein * 6;
+        out.bump = 96 + sideVein * 92 + midrib * 52;
+        out.rough = 158 + (1.0 - sideVein) * 44;
       }
     });
   }
@@ -476,25 +770,25 @@
       const w = worley2D(u, v, 8, 907);
       const sparkle = fbm2D(u, v, 16, 3, 919);
       const facet = 0.65 + (1.0 - w.d1) * 0.35;
-      out.r = Math.min(246, 208 * facet + sparkle * 36);
-      out.g = Math.min(232, 172 * facet + sparkle * 42);
-      out.b = Math.min(185, 76 * facet + sparkle * 48);
+      out.r = Math.min(248, 210 * facet + sparkle * 36);
+      out.g = Math.min(234, 174 * facet + sparkle * 42);
+      out.b = Math.min(188, 78 * facet + sparkle * 48);
       out.bump = 90 + (1.0 - w.d1) * 145;
-      out.rough = 52 + w.d1 * 72;
+      out.rough = 46 + w.d1 * 68;
     });
 
     const moon = buildMapTrio(sz, 2, 2, function (u, v, x, y, out) {
       const w = worley2D(u, v, 6, 937);
       const dust = fbm2D(u, v, 12, 4, 947);
-      const craterRim = w.d1 < 0.32 ? (0.78 + 0.35 * (w.d1 / 0.32)) : 1.0;
-      out.r = (212 + dust * 28) * craterRim;
-      out.g = (192 + dust * 26) * craterRim;
-      out.b = (132 + dust * 24) * craterRim;
+      const craterRim = w.d1 < 0.32 ? (0.76 + 0.36 * (w.d1 / 0.32)) : 1.0;
+      out.r = (214 + dust * 28) * craterRim;
+      out.g = (194 + dust * 26) * craterRim;
+      out.b = (134 + dust * 24) * craterRim;
       out.bump = (95 + dust * 85) * craterRim;
       out.rough = 142 + dust * 62;
     });
 
-    return { star, moon };
+    return { star: star, moon: moon };
   }
 
   function createFuelAndGlassTextures(size) {
@@ -503,117 +797,126 @@
       const swirl = fbm2D(u, v, 6, 4, 967);
       const bubble = worley2D(u, v, 9, 977);
       const glow = Math.max(0, 1.0 - bubble.d1 * 1.4);
-      out.r = 224 + glow * 28;
-      out.g = 146 + swirl * 54 + glow * 38;
-      out.b = 26 + glow * 54;
+      out.r = 228 + glow * 26;
+      out.g = 148 + swirl * 54 + glow * 38;
+      out.b = 24 + glow * 54;
       out.bump = 120 + glow * 100;
-      out.rough = 36 + (1 - glow) * 44;
+      out.rough = 32 + (1.0 - glow) * 42;
     });
 
     const glass = buildMapTrio(sz, 1, 1, function (u, v, x, y, out) {
       const streak = 0.5 + 0.5 * Math.sin(u * Math.PI * 6);
       const etch = fbm2D(u, v, 10, 2, 991);
-      out.r = 205 + streak * 32;
-      out.g = 226 + streak * 22;
-      out.b = 242 + streak * 10;
-      out.bump = 124 + etch * 24;
-      out.rough = 18 + etch * 26;
+      out.r = 216 + streak * 28;
+      out.g = 234 + streak * 18;
+      out.b = 246 + streak * 8;
+      out.bump = 124 + etch * 20;
+      out.rough = 12 + etch * 18;
     });
 
     const feature = buildMapTrio(sz, 1, 1, function (u, v, x, y, out) {
       const sheen = fbm2D(u, v, 8, 2, 997);
-      out.r = 34 + sheen * 18;
-      out.g = 26 + sheen * 14;
-      out.b = 24 + sheen * 14;
-      out.bump = 128 + sheen * 18;
-      out.rough = 28 + sheen * 32;
+      out.r = 24 + sheen * 16;
+      out.g = 18 + sheen * 12;
+      out.b = 18 + sheen * 12;
+      out.bump = 128 + sheen * 14;
+      out.rough = 16 + sheen * 22;
     });
 
     const nozzleCore = buildMapTrio(sz, 1, 1, function (u, v, x, y, out) {
       const r = Math.hypot(u - 0.5, v - 0.5) * 2.0;
       const core = Math.max(0, 1.0 - r);
-      out.r = 180 + core * 72;
-      out.g = 72 + Math.pow(core, 1.5) * 164;
-      out.b = 20 + Math.pow(core, 2.4) * 150;
+      out.r = 184 + core * 70;
+      out.g = 72 + Math.pow(core, 1.5) * 166;
+      out.b = 18 + Math.pow(core, 2.4) * 154;
       out.bump = 128 + core * 90;
-      out.rough = 40;
+      out.rough = 38;
     });
 
-    return { liquid, glass, feature, nozzleCore };
+    return { liquid: liquid, glass: glass, feature: feature, nozzleCore: nozzleCore };
   }
 
-  // 接地部の接触影（AO相当の暗がりデカール）512x512
+  /**
+   * 乗算合成専用の無彩色ウォームアンバー接触影AOテクスチャ (512x512)
+   * 緑の色円盤・alphaMapを全廃し、外縁が純白 #ffffff に完全収束することで境界段差ゼロを実現。
+   */
   function createContactAOTexture(size) {
     const sz = size || 512;
     const colCanvas = makeCanvas(sz);
-    const alphaCanvas = makeCanvas(sz);
     const cCtx = colCanvas.getContext('2d');
-    const aCtx = alphaCanvas.getContext('2d');
 
-    const cGrad = cCtx.createRadialGradient(sz * 0.5, sz * 0.5, sz * 0.04, sz * 0.5, sz * 0.5, sz * 0.49);
-    cGrad.addColorStop(0.0, '#07110d');
-    cGrad.addColorStop(0.55, '#102019');
-    cGrad.addColorStop(1.0, '#182c22');
+    // 四隅を含む背景全域を純白 #ffffff（乗算単位元 1.0）で初期化
+    cCtx.fillStyle = 'rgb(255, 255, 255)';
+    cCtx.fillRect(0, 0, sz, sz);
+
+    const half = sz * 0.5;
+    const cGrad = cCtx.createRadialGradient(half, half, 0.0, half, half, sz * 0.492);
+    cGrad.addColorStop(0.00, 'rgb(58, 48, 42)');
+    cGrad.addColorStop(0.28, 'rgb(88, 78, 70)');
+    cGrad.addColorStop(0.62, 'rgb(176, 170, 164)');
+    cGrad.addColorStop(0.92, 'rgb(244, 243, 241)');
+    cGrad.addColorStop(1.00, 'rgb(255, 255, 255)');
+
     cCtx.fillStyle = cGrad;
     cCtx.fillRect(0, 0, sz, sz);
 
-    const aGrad = aCtx.createRadialGradient(sz * 0.5, sz * 0.5, sz * 0.03, sz * 0.5, sz * 0.5, sz * 0.49);
-    aGrad.addColorStop(0.0, 'rgba(255,255,255,0.86)');
-    aGrad.addColorStop(0.42, 'rgba(200,200,200,0.52)');
-    aGrad.addColorStop(0.76, 'rgba(90,90,90,0.18)');
-    aGrad.addColorStop(1.0, 'rgba(0,0,0,0.0)');
-    aCtx.fillStyle = '#000000';
-    aCtx.fillRect(0, 0, sz, sz);
-    aCtx.fillStyle = aGrad;
-    aCtx.fillRect(0, 0, sz, sz);
+    const mapTex = new THREE.CanvasTexture(colCanvas);
+    mapTex.wrapS = THREE.ClampToEdgeWrapping;
+    mapTex.wrapT = THREE.ClampToEdgeWrapping;
+    mapTex.encoding = THREE.sRGBEncoding;
+    mapTex.anisotropy = 8;
+    mapTex.needsUpdate = true;
 
     return {
-      map: wrapTexture(colCanvas, 1, 1),
-      alphaMap: wrapTexture(alphaCanvas, 1, 1)
+      map: mapTex
     };
   }
 
   function createAllProceduralTextures() {
-    const grassSoil = createGrassSoilTexture(1024); // 地面：1024x1024
-    const woodBark = createWoodTexture(512, false); // 木目（樹皮）：512x512
-    const woodCarved = createWoodTexture(512, true); // 木目（加工木枠）：512x512
-    const stone = createStoneMasonryTexture(512); // 石・レンガ：512x512
-    const fabric = createWovenFabricTexture(512); // 布：512x512
-    const metalSteel = createBrushedMetalTexture(512, false); // 金属（鋼）：512x512
+    const grassSoil = createGrassSoilTexture(1024);          // 地面：1024x1024 (repeat 14x14)
+    const woodBark = createWoodTexture(512, false);          // 木目（樹皮）：512x512
+    const woodCarved = createWoodTexture(512, true);         // 木目（加工木枠）：512x512
+    const woodEndGrain = createWoodEndGrainTexture(512);     // 切り株断面（年輪22重）：512x512
+    const stone = createStoneMasonryTexture(512);            // 石畳・石積み：512x512
+    const naturalRock = createNaturalRockTexture(512);       // 自然岩（節理・苔）：512x512
+    const fabric = createWovenFabricTexture(512);            // 布：512x512
+    const metalSteel = createBrushedMetalTexture(512, false);// 金属（熱焼け鋼）：512x512
     const metalBrass = createBrushedMetalTexture(512, true); // 金属（真鍮）：512x512
-    const water = createWaterRippleTexture(512); // 水面：512x512
-    const furGold = createHamsterFurTexture(512, false); // 毛並み（金茶）：512x512
-    const furCream = createHamsterFurTexture(512, true); // 毛並み（白腹）：512x512
-    const cloud = createCloudPuffTexture(512); // 立体雲：512x512
-    const seedShell = createSunflowerSeedTexture(512); // 種殻：512x512
-    const leaf = createFoliageTexture(512, false); // 葉：512x512
-    const petal = createFoliageTexture(512, true); // 花弁：512x512
-    const celestial = createStarAndMoonTextures(512); // 星・月：512x512
-    const tankSet = createFuelAndGlassTextures(512); // 液体燃料・ガラス・瞳・ノズル核：512x512
-    const contactAO = createContactAOTexture(512); // 接触影AO：512x512
+    const water = createWaterRippleTexture(512);             // 水面：512x512
+    const furGold = createHamsterFurTexture(512, false);     // 毛並み（金茶）：512x512
+    const furCream = createHamsterFurTexture(512, true);     // 毛並み（白腹）：512x512
+    const cloud = createCloudPuffTexture(512);               // 立体積雲：512x512
+    const seedShell = createSunflowerSeedTexture(512);       // 種殻：512x512
+    const leaf = createFoliageTexture(512, false);           // 葉・草：512x512
+    const petal = createFoliageTexture(512, true);           // 花弁：512x512
+    const celestial = createStarAndMoonTextures(512);        // 星・月：512x512
+    const tankSet = createFuelAndGlassTextures(512);         // 燃料液・ガラス・瞳・ノズル核：512x512
+    const contactAO = createContactAOTexture(512);           // 乗算接触影AO：512x512
 
     return {
-      grassSoil,
-      woodBark,
-      woodCarved,
-      stone,
-      fabric,
-      metalSteel,
-      metalBrass,
-      water,
-      furGold,
-      furCream,
-      cloud,
-      seedShell,
-      leaf,
-      petal,
+      grassSoil: grassSoil,
+      woodBark: woodBark,
+      woodCarved: woodCarved,
+      woodEndGrain: woodEndGrain,
+      stone: stone,
+      naturalRock: naturalRock,
+      fabric: fabric,
+      metalSteel: metalSteel,
+      metalBrass: metalBrass,
+      water: water,
+      furGold: furGold,
+      furCream: furCream,
+      cloud: cloud,
+      seedShell: seedShell,
+      leaf: leaf,
+      petal: petal,
       star: celestial.star,
       moon: celestial.moon,
       liquid: tankSet.liquid,
       glass: tankSet.glass,
       feature: tankSet.feature,
       nozzleCore: tankSet.nozzleCore,
-      contactAO
+      contactAO: contactAO
     };
   }
 
