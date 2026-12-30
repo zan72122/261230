@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>☁️</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="stage-wrap">
+    <canvas id="webgl-canvas"></canvas>
+
+    <!-- 文字に頼らないアイコンのみの補助ボタン群（カメラ遠近切替・音ON/OFF・やり直し） -->
+    <div id="hud-left">
+      <button id="btn-camera" class="icon-btn" type="button" aria-label="camera-view">
+        <svg viewBox="0 0 64 64" width="40" height="40">
+          <circle cx="32" cy="32" r="26" fill="#FFF7E4" stroke="#C88B3A" stroke-width="4"/>
+          <path d="M14 32 C21 20, 43 20, 50 32 C43 44, 21 44, 14 32 Z" fill="#63B4E8" stroke="#235784" stroke-width="3.5" stroke-linejoin="round"/>
+          <circle cx="32" cy="32" r="7" fill="#1D3F63"/>
+          <circle cx="34.5" cy="29.5" r="2.4" fill="#FFFFFF"/>
+        </svg>
+      </button>
+    </div>
+
+    <div id="hud-right">
+      <button id="btn-sound" class="icon-btn" type="button" aria-label="sound-toggle">
+        <svg id="icon-sound-on" viewBox="0 0 64 64" width="40" height="40">
+          <circle cx="32" cy="32" r="26" fill="#FFF7E4" stroke="#C88B3A" stroke-width="4"/>
+          <path d="M18 26 H26 L36 18 V46 L26 38 H18 Z" fill="#E07A3C" stroke="#7A3E18" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M42 24 C46 28, 46 36, 42 40" fill="none" stroke="#7A3E18" stroke-width="3.5" stroke-linecap="round"/>
+          <path d="M47 19 C53 26, 53 38, 47 45" fill="none" stroke="#E07A3C" stroke-width="3.5" stroke-linecap="round"/>
+        </svg>
+        <svg id="icon-sound-off" class="hidden" viewBox="0 0 64 64" width="40" height="40">
+          <circle cx="32" cy="32" r="26" fill="#E8EDF2" stroke="#7D8B99" stroke-width="4"/>
+          <path d="M18 26 H26 L36 18 V46 L26 38 H18 Z" fill="#9AA6B2" stroke="#4D5966" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M42 25 L51 39 M51 25 L42 39" fill="none" stroke="#C94A4A" stroke-width="4" stroke-linecap="round"/>
+        </svg>
+      </button>
+
+      <button id="btn-reset" class="icon-btn" type="button" aria-label="replay">
+        <svg viewBox="0 0 64 64" width="40" height="40">
+          <circle cx="32" cy="32" r="26" fill="#FFF7E4" stroke="#C88B3A" stroke-width="4"/>
+          <path d="M44 26 A14 14 0 1 0 45 38" fill="none" stroke="#3B7A57" stroke-width="4.5" stroke-linecap="round"/>
+          <polygon points="46,16 48,29 35,26" fill="#3B7A57"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- むすびの場面で中央下に出る大きな絵記号やり直しボタン（文字なし） -->
+    <div id="finale-bar" class="hidden">
+      <button id="btn-finale-replay" class="finale-replay-btn" type="button" aria-label="play-again">
+        <svg viewBox="0 0 96 96" width="68" height="68">
+          <circle cx="48" cy="48" r="41" fill="#FFF6DC" stroke="#E09B2D" stroke-width="6"/>
+          <circle cx="48" cy="48" r="33" fill="#FFE39E" opacity="0.55"/>
+          <path d="M65 39 A20 20 0 1 0 66 57" fill="none" stroke="#2D7D59" stroke-width="7" stroke-linecap="round"/>
+          <polygon points="68,23 71,43 52,39" fill="#2D7D59"/>
+          <circle cx="48" cy="48" r="5" fill="#F29B30"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/cloudLayers.js"></script>
+  <script src="js/village.js"></script>
+  <script src="js/game.js"></script>
+</body>
+<!--
+================================================================================
+【素材名と使用マップ対応表（全主要マテリアル）】
+（※詳細は js/game.js 末尾および window.MATERIAL_MAP_REGISTRY にも完全定義）
+1. terrainGrassSoilMat (村の地面・草土 1024x1024)       : map, bumpMap, roughnessMap
+2. cloudLayerMat[0..6] (体積雲7層 1024x1024)            : map, alphaMap, bumpMap
+3. cloudRimPuffMat (窓口周囲の立体雲塊 1024x1024)       : map, bumpMap, roughnessMap
+4. deskCedarWoodMat (窓口机の杉・胡桃木枠 512x512)      : map, bumpMap, roughnessMap
+5. deskRunnerClothMat (窓口机の織り布ランナー 512x512)  : map, bumpMap, roughnessMap
+6. honeyOakWoodMat (祈りの札本体・判子持ち手 512x512)   : map, bumpMap, roughnessMap
+7. antiqueBrassMat (判子金具・光の玉台座・鐘 512x512)   : map, bumpMap, roughnessMap
+8. miraclePadClothMat (きせき判子台の金朱布面 512x512)  : map, bumpMap, roughnessMap
+9. sorryPadClothMat (ごめんね判子台の群青布面 512x512)  : map, bumpMap, roughnessMap
+10. miracleOrbCrystalMat (光の玉・結晶核 512x512)       : map, bumpMap, roughnessMap, emissiveMap
+11. plaqueFaceMat[12種] (絵と記号の祈り絵札面 512x512)  : map, bumpMap, roughnessMap
+12. waxSealMiracleMat (きせき押印封蝋紋章 512x512)      : map, bumpMap, roughnessMap
+13. waxSealSorryMat (ごめんね押印封蝋紋章 512x512)      : map, bumpMap, roughnessMap
+14. villageStoneBrickMat (家並み石壁・石橋・港岸 512x512): map, bumpMap, roughnessMap
+15. villageTerracottaMat (家並みの素焼き瓦屋根 512x512) : map, bumpMap, roughnessMap
+16. villageCedarWoodMat (風車・水車・船・屋台木部 512x512): map, bumpMap, roughnessMap
+17. villageFabricMat (帆船の帆・屋台幌・傘・洗濯物 512x512): map, bumpMap, roughnessMap
+18. villageWaterMat (川・水路・入り江の水面 512x512)    : map, bumpMap, roughnessMap
+19. treeFoliageInstMat (森・果樹園の葉 Instanced 512x512): map, bumpMap, roughnessMap
+20. farmlandSoilMat (畑の畝・湿潤土壌 512x512)          : map, bumpMap, roughnessMap
+
+【インタラクティブ状態遷移検証（有効入力範囲 [-4.5, +4.5] 内の3具体的入力値）】
+1. 具体的入力値: { dropX: -2.6, dropZ: 0.4, dragDist: 2.6, remainingOrbs: 4 }
+   発火条件式  : (dragDist >= 0.42 && dropX <= -0.35 && state.remainingOrbs > 0)
+   到達状態ID  : "ACTION_MIRACLE_GRANTED_CHAIN" (目標成立状態)
+   構造変化    : 光の玉メッシュが1個消費・射出されて村の該当区画に新規3D構造物（虹・花アーチ・水路等）が生成され、同時に相反する対の札が連鎖的に "CONFLICT_FORCED_SORRY" へ遷移して却下札の3D山へ積まれ、対区画がコミカル落胆状態へ変化する。
+
+2. 具体的入力値: { dropX: -2.6, dropZ: 0.4, dragDist: 2.6, remainingOrbs: 0 }
+   （※または無搬送中央値 { dropX: 0.0, dropZ: 0.9, dragDist: 0.12, remainingOrbs: 4 }）
+   発火条件式  : (dragDist >= 0.42 && dropX <= -0.35 && state.remainingOrbs === 0)
+   到達状態ID  : "ACTION_MIRACLE_DEPLETED_VIOLATION" (自動補正を行わない目標不成立状態：制約違反・空振り)
+   構造変化    : 自動で「きせき」や「ごめんね」に補正押印されず、閉鎖済みのきせき判子台が木の空振り音を立てて札を机手前の不成立位置へ弾き返し（status="BOUNCED_UNFULFILLED"）、きせき判子台への再押印操作が無効化されたまま右側の「ごめんね」判子台のみ受け付ける物理状態となる。
+
+3. 具体的入力値: { dropX: 2.6, dropZ: 0.4, dragDist: 2.6, remainingOrbs: 4 }
+   発火条件式  : (dragDist >= 0.42 && dropX >= 0.35)
+   到達状態ID  : "ACTION_SORRY_REJECTED_SINGLE" (却下押印・蓄積状態)
+   構造変化    : 光の玉は消費されず、札表面に群青色の「ごめんね」立体封蝋メッシュが結合され、窓口右奥の却下札の3D山（rejectedStack）へ物理的に積層され、該当区画のみコミカル落胆構造へ遷移し、対のもう1枚の札は未押印のまま机上に残って次に操作可能な状態が維持される。
+================================================================================
+-->
+</html>
